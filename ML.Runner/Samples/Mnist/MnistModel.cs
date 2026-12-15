@@ -1,5 +1,4 @@
 using System.IO;
-using ML.Core.Converters;
 using ML.Core.Data.Noise;
 using ML.Core.Data.Training;
 using ML.Core.Evaluation.Cost;
@@ -14,7 +13,7 @@ public static class MnistModel
 {
     public static MnistDataSet DataSet => field ??= new MnistDataSet(AssetManager.MNISTArchive);
     public static int BatchCount => 128;
-    public static FileInfo ModelFile { get; } = AssetManager.GetModelFile("mnist");
+    // public static FileInfo ModelFile { get; } = AssetManager.GetModelFile("mnist");
 
     public static SequenceModule<Vector> CreateAndInitModel(Random random) => MultiLayerPerceptronBuilder.Create(784)
         .AddLayer(256, GeLUActivation.Instance)

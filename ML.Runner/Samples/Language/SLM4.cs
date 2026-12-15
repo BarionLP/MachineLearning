@@ -1,5 +1,4 @@
 using System.IO;
-using ML.Core.Converters;
 using ML.Core.Data.Training;
 using ML.Core.Evaluation.Cost;
 using ML.Core.Modules;
@@ -15,7 +14,7 @@ public static class SLM4
     public const string SYMBOLS = "\0 ?!\"#$%&'()*+,-./0123456789:;=?_abcdefghijklmnopqrstuvwxyz|ßäöü€";
     public const int CONTEXT_SIZE = int.MaxValue;
     public static StringTokenizer Tokenizer { get; } = new(WORD_TOKENS, SYMBOLS, [("“", "\""), ("”", "\""), ("\n", " "), ("–", "-"), ("—", "-"), ("’", "'"), ("it’s", "it's"), ("don’t", "don't"), ("can’t", "can't")], StringComparer.InvariantCultureIgnoreCase);
-    public static FileInfo ModelFile { get; } = AssetManager.GetModelFile("slm4");
+    // public static FileInfo ModelFile { get; } = AssetManager.GetModelFile("slm4");
 
     public static EmbeddedModule<int[], Matrix, int> CreateAndInitModel(Random random)
     {
@@ -74,8 +73,8 @@ public static class SLM4
             Threading = threading, // half seems to be faster than full
         };
 
-        var model = ModuleSerializer.Read<EmbeddedModule<int[], Matrix, int>>(ModelFile);
-        // var model = CreateAndInitModel(random);
+        // var model = ModuleSerializer.Read<EmbeddedModule<int[], Matrix, int>>(ModelFile);
+        var model = CreateAndInitModel(random);
 
         using var dataSet = new C4DataSource(initalFile: 0);
         // var dataSet = AssetManager.Sentences;

@@ -105,16 +105,16 @@ public sealed class SequenceModule<TArch> : IHiddenModule<TArch, SequenceModule<
     }
 }
 
-public sealed class SequenceModuleConverter<TArch> : ISerializationConverter<SequenceModule<TArch>>
-{
-    public static Result<SequenceModule<TArch>, DeserializationError> TryReadValue(IAmetrinReader reader)
-    {
-        var modules = reader.TryReadArrayValue(AmetrinSerializer.TryReadDynamic<IHiddenModule<TArch>>);
-        return modules.Map(static modules => new SequenceModule<TArch> { Inner = ImmutableCollectionsMarshal.AsImmutableArray(modules) });
-    }
+// public sealed class SequenceModuleConverter<TArch> : ISerializationConverter<SequenceModule<TArch>>
+// {
+//     public static Result<SequenceModule<TArch>, DeserializationError> TryReadValue(IAmetrinReader reader)
+//     {
+//         var modules = reader.TryReadArrayValue(AmetrinSerializer.TryReadDynamic<IHiddenModule<TArch>>);
+//         return modules.Map(static modules => new SequenceModule<TArch> { Inner = ImmutableCollectionsMarshal.AsImmutableArray(modules) });
+//     }
 
-    public static void WriteValue(IAmetrinWriter writer, SequenceModule<TArch> value)
-    {
-        writer.WriteArrayValue(value.Inner.AsSpan(), AmetrinSerializer.WriteDynamic);
-    }
-}
+//     public static void WriteValue(IAmetrinWriter writer, SequenceModule<TArch> value)
+//     {
+//         writer.WriteArrayValue(value.Inner.AsSpan(), AmetrinSerializer.WriteDynamic);
+//     }
+// }

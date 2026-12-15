@@ -1,6 +1,5 @@
 using System.IO;
 using ML.Core.Attributes;
-using ML.Core.Converters;
 using ML.Core.Data.Training;
 using ML.Core.Evaluation.Cost;
 using ML.Core.Modules;
@@ -18,7 +17,7 @@ public static class SLM3
     public const int CONTEXT_SIZE = 128;
     public const int EMBEDDING_SIZE = 48;
     public static StringTokenizer Tokenizer { get; } = new(WORD_TOKENS, SYMBOLS, [("“", "\""), ("”", "\""), ("\n", " "), ("–", "-"), ("—", "-"), ("’", "'"), ("it’s", "it's"), ("don’t", "don't"), ("can’t", "can't")], StringComparer.InvariantCultureIgnoreCase);
-    public static FileInfo ModelFile { get; } = AssetManager.GetModelFile("slm3");
+    // public static FileInfo ModelFile { get; } = AssetManager.GetModelFile("slm3");
 
     public static EmbeddedModule<int[], Vector, int> CreateAndInitModel(Random random)
     {
@@ -57,8 +56,8 @@ public static class SLM3
             Threading = threading,
         };
 
-        var model = ModuleSerializer.Read<EmbeddedModule<int[], Vector, int>>(ModelFile);
-        // var model = CreateAndInitModel(random);
+        // var model = ModuleSerializer.Read<EmbeddedModule<int[], Vector, int>>(ModelFile);
+        var model = CreateAndInitModel(random);
 
         var trainingSource = GetTrainingSource(AssetManager.Sentences, random);
 

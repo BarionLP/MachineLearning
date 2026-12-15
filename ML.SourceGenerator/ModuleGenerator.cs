@@ -35,7 +35,7 @@ public sealed class ModuleGenerator : IIncrementalGenerator
         if (includeSerializer)
         {
             sb.AppendLine($$"""using global::Ametrin.Serializer;""");
-            sb.AppendLine($$"""using global::ML.Core.Converters;""");
+            // sb.AppendLine($$"""using global::ML.Core.Converters;""");
             sb.AppendLine($$"""using global::ML.Core.Modules;""");
             sb.AppendLine();
             sb.AppendLine();
@@ -47,7 +47,7 @@ public sealed class ModuleGenerator : IIncrementalGenerator
         partial class {{moduleInfo.ModuleDefinitionString}}
         """);
 
-        if (moduleInfo.GenerateDataClasses || includeSerializer)
+        if (moduleInfo.GenerateDataClasses) // || includeSerializer
         {
             sb.Append($$""" : """);
         }
@@ -66,11 +66,11 @@ public sealed class ModuleGenerator : IIncrementalGenerator
 
         if (includeSerializer)
         {
-            if (moduleInfo.GenerateDataClasses)
-            {
-                sb.Append($$""", """);
-            }
-            sb.Append($$"""ISerializationConverter<{{moduleInfo.ModuleDefinitionString}}>""");
+            // if (moduleInfo.GenerateDataClasses)
+            // {
+            //     sb.Append($$""", """);
+            // }
+            // sb.Append($$"""ISerializationConverter<{{moduleInfo.ModuleDefinitionString}}>""");
         }
 
         sb.AppendLine();
@@ -110,8 +110,8 @@ public sealed class ModuleGenerator : IIncrementalGenerator
 
         if (includeSerializer)
         {
-            sb.AppendLine();
-            GenerateSerializer(sb, moduleInfo);
+            // sb.AppendLine();
+            // GenerateSerializer(sb, moduleInfo);
         }
 
 
