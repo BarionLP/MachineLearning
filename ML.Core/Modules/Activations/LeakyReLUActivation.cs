@@ -1,3 +1,4 @@
+using System.Numerics;
 using ML.Core.Attributes;
 
 namespace ML.Core.Modules.Activations;
@@ -13,14 +14,14 @@ public sealed partial class LeakyReLUActivation(Weight alpha = 0.01f) : IActivat
     {
         snapshot.Input = input;
         var output = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
-        SpanOperations.MapTo<LeakyReLUOp, Weight>(Alpha, input.AsSpan(), output.AsSpan());
+        SpanOperations.MapTo(new LeakyReLUOp<Weight>(Alpha), input.AsSpan(), output.AsSpan());
         return output;
     }
 
     public ReadOnlyVector Backward(ReadOnlyVector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
     {
         var inputGradient = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
-        SpanOperations.MapTo<LeakyReLUGradientOp, Weight>(Alpha, snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
+        SpanOperations.MapTo(new LeakyReLUGradientOp<Weight>(Alpha), snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
         return inputGradient;
     }
 
@@ -28,18 +29,20 @@ public sealed partial class LeakyReLUActivation(Weight alpha = 0.01f) : IActivat
     public ReadOnlyMatrix Backward(ReadOnlyMatrix outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients) => Backward(outputGradient.Flatten(), snapshot, gradients).ToMatrix(outputGradient.Shape);
     
 
-    private readonly ref struct LeakyReLUOp : IUnaryOperator<Weight>
+    private readonly ref struct LeakyReLUOp<T>(T alpha) : IUnaryOperator<T>
+        where T : unmanaged, INumberBase<T>, IComparisonOperators<T, T, bool>
     {
-        public static Weight Invoke(in Weight alpha, Weight input) => input > 0 ? input : alpha * input;
-        public static SimdVector Invoke(in Weight alpha, SimdVector input)
-            => SimdVectorHelper.ConditionalSelect(SimdVectorHelper.GreaterThan(input, SimdVector.Zero), input, input * alpha);
+        public T Invoke(T input) => input > T.Zero ? input : alpha * input;
+        public Vector<T> Invoke(Vector<T> input)
+            => SimdHelper.ConditionalSelect(SimdHelper.GreaterThan(input, Vector<T>.Zero), input, input * alpha);
     }
 
-    private readonly ref struct LeakyReLUGradientOp : IBinaryOperator<Weight>
+    private readonly ref struct LeakyReLUGradientOp<T>(T alpha) : IBinaryOperator<T>
+        where T : unmanaged, INumberBase<T>, IComparisonOperators<T, T, bool>
     {
-        public static Weight Invoke(in Weight alpha, Weight input, Weight gradient) => input > 0 ? gradient : gradient * alpha;
-        public static SimdVector Invoke(in Weight alpha, SimdVector input, SimdVector gradient)
-            => SimdVectorHelper.ConditionalSelect(SimdVectorHelper.GreaterThan(input, SimdVector.Zero), gradient, gradient * alpha);
+        public T Invoke(T input, T gradient) => input > T.Zero ? gradient : gradient * alpha;
+        public Vector<T> Invoke(Vector<T> input, Vector<T> gradient)
+            => SimdHelper.ConditionalSelect(SimdHelper.GreaterThan(input, Vector<T>.Zero), gradient, gradient * alpha);
     }
 
     IModuleSnapshot IModule.CreateSnapshot(Arena arena) => CreateSnapshot(arena);

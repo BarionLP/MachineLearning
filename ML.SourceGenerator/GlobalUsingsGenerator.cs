@@ -23,8 +23,7 @@ public sealed class GlobalUsingsGenerator : IIncrementalGenerator
 
             global using ML.Core;
             global using Weight = System.Single;
-            global using SimdVector = System.Numerics.Vector<System.Single>;
-            global using SimdVectorHelper = System.Numerics.Vector;
+            global using SimdHelper = System.Numerics.Vector;
             global using Vector = Ametrin.Numerics.Tensor<System.Single, Ametrin.Numerics.Shape1D>;
             global using Matrix = Ametrin.Numerics.Tensor<System.Single, Ametrin.Numerics.Shape<Ametrin.Numerics.Shape1D>>;
             global using ReadOnlyVector = Ametrin.Numerics.ReadOnlyTensor<System.Single, Ametrin.Numerics.Shape1D>;

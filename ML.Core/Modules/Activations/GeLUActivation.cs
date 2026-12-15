@@ -1,3 +1,4 @@
+using System.Numerics;
 using ML.Core.Attributes;
 
 namespace ML.Core.Modules.Activations;
@@ -14,41 +15,41 @@ public sealed partial class GeLUActivation : IActivationModule<Shape1D, SimpleMo
     {
         snapshot.Input = input;
         var output = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
-        SpanOperations.MapTo<GeLUOp, Empty>(default, input.AsSpan(), output.AsSpan());
+        SpanOperations.MapTo(new GeLUOp(), input.AsSpan(), output.AsSpan());
         return output;
     }
 
     public ReadOnlyVector Backward(ReadOnlyVector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
     {
         var inputGradient = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
-        SpanOperations.MapTo<GeLUGradientOp, Empty>(default, snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
+        SpanOperations.MapTo(new GeLUGradientOp(), snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
         return inputGradient;
     }
 
     private const Weight Coeff = (Weight)0.7978845608028654; // Weight.Sqrt(2 / Weight.Pi);
     private const Weight Alpha = (Weight)0.044715;
-    private readonly ref struct GeLUOp : IUnaryOperator<Empty>
+    private readonly ref struct GeLUOp : IUnaryOperator<Weight>
     {
-        public static Weight Invoke(in Empty _, Weight input)
+        public Weight Invoke(Weight input)
         {
             var input3 = input * input * input;
             var inner = Coeff * (input + Alpha * input3);
             return (Weight)0.5 * input * (1 + Weight.Tanh(inner));
         }
 
-        public static SimdVector Invoke(in Empty _, SimdVector input)
+        public Vector<Weight> Invoke(Vector<Weight> input)
         {
             var input3 = input * input * input;
             var inner = Coeff * (input + Alpha * input3);
-            return (Weight)0.5 * input * (SimdVectorHelper.Create<Weight>(1) + TanhOperator.Invoke(in _, inner));
+            return (Weight)0.5 * input * (SimdHelper.Create<Weight>(1) + new TanhOperator().Invoke(inner));
         }
     }
 
-    private readonly ref struct GeLUGradientOp : IBinaryOperator<Empty>
+    private readonly ref struct GeLUGradientOp : IBinaryOperator<Weight>
     {
         private const Weight Alpha3 = (Weight)0.134145; // 3 * Alpha
 
-        public static Weight Invoke(in Empty _, Weight input, Weight gradient)
+        public Weight Invoke(Weight input, Weight gradient)
         {
             var input2 = input * input;
             var input3 = input2 * input;
@@ -60,15 +61,15 @@ public sealed partial class GeLUActivation : IActivationModule<Shape1D, SimpleMo
             return dGeLU * gradient;
         }
 
-        public static SimdVector Invoke(in Empty _, SimdVector input, SimdVector gradient)
+        public Vector<Weight> Invoke(Vector<Weight> input, Vector<Weight> gradient)
         {
             var input2 = input * input;
             var input3 = input2 * input;
 
             var inner = Coeff * (input + Alpha * input3);
-            var t = TanhOperator.Invoke(in _, inner);
-            var sech2 = SimdVector.One - t * t;
-            var dGeLU = (Weight)0.5 * (SimdVector.One + t) + (Weight)0.5 * input * sech2 * Coeff * (SimdVector.One + Alpha3 * input2);
+            var t = new TanhOperator().Invoke(inner);
+            var sech2 = Vector<Weight>.One - t * t;
+            var dGeLU = (Weight)0.5 * (Vector<Weight>.One + t) + (Weight)0.5 * input * sech2 * Coeff * (Vector<Weight>.One + Alpha3 * input2);
             return dGeLU * gradient;
         }
     }

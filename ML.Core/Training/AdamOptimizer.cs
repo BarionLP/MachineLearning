@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace ML.Core.Training;
 
 public sealed class AdamOptimizer : Optimizer
@@ -20,8 +22,8 @@ public sealed class AdamOptimizer : Optimizer
         }
     }
 
-    public AdamFirstMomentEstimateOperation FirstMomentEstimateOperation { get; private set; }
-    public AdamSecondMomentEstimateOperation SecondMomentEstimateOperation { get; private set; }
+    public AdamFirstMomentEstimateOperation<Weight> FirstMomentEstimateOperation { get; private set; }
+    public AdamSecondMomentEstimateOperation<Weight> SecondMomentEstimateOperation { get; private set; }
     public AdamWeightReductionOperation WeightReductionOperation { get; private set; }
 
     public Weight CurrentFirstCorrection { get; private set; }
@@ -40,39 +42,38 @@ public sealed class AdamOptimizer : Optimizer
         Iteration++;
     }
 
-    public readonly struct AdamFirstMomentEstimateOperation(Weight decayRate) : IBinaryOperator<AdamFirstMomentEstimateOperation>
+    public readonly struct AdamFirstMomentEstimateOperation<T>(T decayRate) : IBinaryOperator<T>
+        where T : unmanaged, INumberBase<T>, IComparisonOperators<T, T, bool>
     {
-        private readonly Weight decayRate = decayRate;
-
-        public static Weight Invoke(in AdamFirstMomentEstimateOperation state, Weight lastMoment, Weight gradient) => state.decayRate * lastMoment + (1 - state.decayRate) * gradient;
-        public static SimdVector Invoke(in AdamFirstMomentEstimateOperation state, SimdVector lastMoment, SimdVector gradient) => state.decayRate * lastMoment + (1 - state.decayRate) * gradient;
+        public T Invoke(T lastMoment, T gradient) => decayRate * lastMoment + (T.One - decayRate) * gradient;
+        public Vector<T> Invoke(Vector<T> lastMoment, Vector<T> gradient) => decayRate * lastMoment + (T.One - decayRate) * gradient;
     }
 
-    public readonly struct AdamSecondMomentEstimateOperation(Weight decayRate) : IBinaryOperator<AdamSecondMomentEstimateOperation>
+    public readonly struct AdamSecondMomentEstimateOperation<T>(T decayRate) : IBinaryOperator<T>
+        where T : unmanaged, INumberBase<T>, IComparisonOperators<T, T, bool>
     {
-        private readonly Weight decayRate = decayRate;
-        public static Weight Invoke(in AdamSecondMomentEstimateOperation state, Weight lastMoment, Weight gradient) => state.decayRate * lastMoment + (1 - state.decayRate) * gradient * gradient;
-        public static SimdVector Invoke(in AdamSecondMomentEstimateOperation state, SimdVector lastMoment, SimdVector gradient) => state.decayRate * lastMoment + (1 - state.decayRate) * gradient * gradient;
+        public T Invoke(T lastMoment, T gradient) => decayRate * lastMoment + (T.One - decayRate) * gradient * gradient;
+        public Vector<T> Invoke(Vector<T> lastMoment, Vector<T> gradient) => decayRate * lastMoment + (T.One - decayRate) * gradient * gradient;
     }
 
-    public readonly struct AdamWeightReductionOperation(AdamOptimizer context) : ITernaryOperator<AdamWeightReductionOperation>
+    public readonly struct AdamWeightReductionOperation(AdamOptimizer context) : ITernaryOperator<Weight>
     {
         private readonly Weight learningRate = context.LearningRate;
         private readonly Weight firstMomentCorrection = context.CurrentFirstCorrection;
         private readonly Weight secondMomentCorrection = context.CurrentSecondCorrection;
         private readonly Weight epsilon = context.Epsilon;
 
-        public static Weight Invoke(in AdamWeightReductionOperation state, Weight currentWeight, Weight firstMoment, Weight secondMoment)
+        public Weight Invoke(Weight currentWeight, Weight firstMoment, Weight secondMoment)
         {
-            var mHat = firstMoment / state.firstMomentCorrection;
-            var vHat = secondMoment / state.secondMomentCorrection;
-            return currentWeight - (state.learningRate * mHat / (Weight.Sqrt(vHat) + state.epsilon));
+            var mHat = firstMoment / firstMomentCorrection;
+            var vHat = secondMoment / secondMomentCorrection;
+            return currentWeight - (learningRate * mHat / (Weight.Sqrt(vHat) + epsilon));
         }
-        public static SimdVector Invoke(in AdamWeightReductionOperation state, SimdVector currentWeight, SimdVector firstMoment, SimdVector secondMoment)
+        public Vector<Weight> Invoke(Vector<Weight> currentWeight, Vector<Weight> firstMoment, Vector<Weight> secondMoment)
         {
-            var mHat = firstMoment / state.firstMomentCorrection;
-            var vHat = secondMoment / state.secondMomentCorrection;
-            return currentWeight - (state.learningRate * mHat / (SimdVectorHelper.SquareRoot(vHat) + SimdVectorHelper.Create(state.epsilon)));
+            var mHat = firstMoment / firstMomentCorrection;
+            var vHat = secondMoment / secondMomentCorrection;
+            return currentWeight - (learningRate * mHat / (SimdHelper.SquareRoot(vHat) + SimdHelper.Create(epsilon)));
         }
     }
 }
