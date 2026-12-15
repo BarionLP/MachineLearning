@@ -6,21 +6,23 @@ namespace ML.Core.Modules.Activations;
 /// Gaussian Error Linear Unit
 /// </summary>
 [GeneratedModule(IncludeSerializer: true)]
-public sealed partial class GeLUActivation : IActivationModule<Vector, SimpleModuleSnapshot>
+public sealed partial class GeLUActivation : IActivationModule<Shape1D, SimpleModuleSnapshot>
 {
     public static GeLUActivation Instance => field ??= new();
 
-    public Vector Forward(Vector input, SimpleModuleSnapshot snapshot)
+    public ReadOnlyVector Forward(ReadOnlyVector input, SimpleModuleSnapshot snapshot)
     {
         snapshot.Input = input;
-        SpanOperations.MapTo<GeLUOp, Empty>(default, input.AsSpan(), snapshot.Output.AsSpan());
-        return snapshot.Output;
+        var output = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
+        SpanOperations.MapTo<GeLUOp, Empty>(default, input.AsSpan(), output.AsSpan());
+        return output;
     }
 
-    public Vector Backward(Vector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
+    public ReadOnlyVector Backward(ReadOnlyVector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
     {
-        SpanOperations.MapTo<GeLUGradientOp, Empty>(default, snapshot.Input.AsSpan(), outputGradient.AsSpan(), snapshot.InputGradient.AsSpan());
-        return snapshot.InputGradient;
+        var inputGradient = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
+        SpanOperations.MapTo<GeLUGradientOp, Empty>(default, snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
+        return inputGradient;
     }
 
     private const Weight Coeff = (Weight)0.7978845608028654; // Weight.Sqrt(2 / Weight.Pi);

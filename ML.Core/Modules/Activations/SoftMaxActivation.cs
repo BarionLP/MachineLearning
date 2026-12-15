@@ -3,22 +3,37 @@ using ML.Core.Attributes;
 namespace ML.Core.Modules.Activations;
 
 [GeneratedModule(IncludeSerializer: true)]
-public sealed partial class SoftMaxActivation : IActivationModule<Vector, SimpleModuleSnapshot>
+public sealed partial class SoftMaxActivation : IActivationModule<Shape1D, SoftMaxActivation.Context>
 {
     public static SoftMaxActivation Instance => field ??= new();
-    public Vector Forward(Vector input, SimpleModuleSnapshot snapshot)
+    public ReadOnlyVector Forward(ReadOnlyVector input, Context context)
     {
-        snapshot.Input = input;
-        snapshot.Input.SoftMaxTo(snapshot.Output);
-        return snapshot.Output;
+        var output = context.Arena.AllocateTensorOfShape(input);
+        input.SoftMax(output);
+        context.Output = output;
+        return context.Output;
     }
 
-    public Vector Backward(Vector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
+    public ReadOnlyVector Backward(ReadOnlyVector outputGradient, Context context, EmptyModuleData gradients)
     {
-        var dot = snapshot.Output.Dot(outputGradient);
-        outputGradient.SubtractPointwiseTo(dot, snapshot.InputGradient);
-        snapshot.InputGradient.PointwiseMultiplyToSelf(snapshot.Output);
-        NumericsDebug.AssertValidNumbers(snapshot.InputGradient);
-        return snapshot.InputGradient;
+        var dot = context.Output.Dot(outputGradient);
+        var inputGradient = context.Arena.AllocateTensorOfShape(outputGradient);
+        outputGradient.Subtract(dot, inputGradient);
+        inputGradient.Multiply(context.Output, inputGradient);
+        NumericsDebug.AssertValidNumbers(inputGradient);
+        return inputGradient;
+    }
+
+#pragma warning disable CS9113 // Parameter is unread.
+    public sealed class Context(Arena arena, IModule _) : IModuleSnapshot
+#pragma warning restore CS9113 // Parameter is unread.
+    {
+        public Arena Arena { get; } = arena;
+
+        public ReadOnlyVector Output { get; set; }
+
+        public void Dispose()
+        {
+        }
     }
 }

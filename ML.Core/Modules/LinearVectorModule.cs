@@ -6,52 +6,52 @@ using ML.Core.Modules.Initialization;
 namespace ML.Core.Modules;
 
 [GeneratedModule(IncludeSerializer: true)]
-public sealed partial class LinearVectorModule : IHiddenModule<Vector>
+public sealed partial class LinearVectorModule : IHiddenModule<Shape1D>
 {
     [Weights] public Matrix Weights { get; }
     [Weights] public Vector Biases { get; }
 
-    public int InputNodes => Weights.ColumnCount;
-    public int OutputNodes => Weights.RowCount;
+    public int InputNodes => Weights.Shape.ColumnCount;
+    public int OutputNodes => Weights.Shape.RowCount;
 
-    public LinearVectorModule(int inputNodes, int outputNodes)
+    public LinearVectorModule(Arena arena, int inputNodes, int outputNodes)
     {
-        Weights = Matrix.Create(outputNodes, inputNodes);
-        Biases = Vector.Create(outputNodes);
+        Weights = arena.AllocateMatrix<Weight>(outputNodes, inputNodes);
+        Biases = arena.AllocateVector<Weight>(outputNodes);
     }
 
     [SetsRequiredMembers]
     public LinearVectorModule(Matrix weights, Vector biases)
     {
-        Debug.Assert(weights.RowCount == biases.Count);
+        Debug.Assert(weights.Shape.RowCount == biases.Shape.Length);
         Weights = weights;
         Biases = biases;
     }
 
-    public Vector Forward(Vector input, Snapshot snapshot)
+    public ReadOnlyVector Forward(ReadOnlyVector input, Snapshot context)
     {
-        Debug.Assert(input.Count == InputNodes);
-        snapshot.Input = input;
-        Weights.MultiplyTo(snapshot.Input, snapshot.Weighted);
-        snapshot.Weighted.AddTo(Biases, snapshot.Biased);
-        return snapshot.Biased;
+        Debug.Assert(input.Shape.Length == InputNodes);
+        context.Input = input;
+        var weighted = context.Arena.AllocateVector<Weight>(OutputNodes);
+        Weights.VectorMultiply(input, weighted);
+        weighted.Add(Biases, weighted);
+        return weighted;
     }
 
-    public Vector Backward(Vector outputGradient, Snapshot snapshot, Gradients gradients)
+    public ReadOnlyVector Backward(ReadOnlyVector outputGradient, Snapshot context, Gradients gradients)
     {
-        gradients.Biases.AddToSelf(outputGradient);
-        VectorHelper.MultiplyToMatrixAddTo(outputGradient, snapshot.Input, gradients.Weights);
-        Weights.MultiplyTransposedTo(outputGradient, snapshot.InputGradient);
-        NumericsDebug.AssertValidNumbers(snapshot.InputGradient);
-        return snapshot.InputGradient;
+        gradients.Biases.Add(outputGradient, gradients.Biases);
+
+        var inputGradient = context.Arena.AllocateTensorOfShape(context.Input);
+        VectorExtensions.MultiplyToMatrixAdd(outputGradient, context.Input, gradients.Weights);
+        Weights.VectorMultiplyTransposed(outputGradient, inputGradient);
+        NumericsDebug.AssertValidNumbers(inputGradient);
+        return inputGradient;
     }
 
     partial class Snapshot
     {
-        public Vector Input { get; set; }
-        public Vector Weighted { get; } = Vector.OfSize(module.Biases);
-        public Vector Biased { get; } = Vector.OfSize(module.Biases);
-        public Vector InputGradient { get; } = Vector.Create(module.InputNodes);
+        public ReadOnlyVector Input { get; set; }
     }
 
     [GeneratedAdam(typeof(LinearVectorModule))]

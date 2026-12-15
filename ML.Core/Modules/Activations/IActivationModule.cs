@@ -1,5 +1,8 @@
 namespace ML.Core.Modules.Activations;
 
 public interface IActivationModule : IModule;
-public interface IActivationModule<TArch> : IActivationModule, IHiddenModule<TArch>;
-public interface IActivationModule<TArch, TSnapshot> : IActivationModule<TArch>, IHiddenModule<TArch, TSnapshot, EmptyModuleData> where TSnapshot : IModuleSnapshot;
+public interface IActivationModule<TShape> : IActivationModule, IHiddenModule<TShape>
+    where TShape : struct, IShape<TShape>;
+public interface IActivationModule<TShape, TSnapshot> : IActivationModule<TShape>, IHiddenModule<TShape, TSnapshot, EmptyModuleData> 
+    where TShape : struct, IShape<TShape>
+    where TSnapshot : IModuleSnapshot;

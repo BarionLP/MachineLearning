@@ -11,23 +11,23 @@ public abstract class Optimizer
     public virtual void OnEpochCompleted() { }
 
     protected abstract ModuleOptimizerRegistry RegistryGetter { get; }
-    public IModuleOptimizer CreateModuleOptimizer(IModule module)
+    public IModuleOptimizer CreateModuleOptimizer(Arena arena, IModule module)
     {
         if (RegistryGetter.TryGetValue(module.GetType(), out var factory))
         {
-            return factory(this, module);
+            return factory(arena, this, module);
         }
 
         throw new NotImplementedException($"No known {GetType().Name} for {module.GetType().Name}");
     }
 }
 
-public class ModuleOptimizerRegistry : Dictionary<Type, Func<Optimizer, IModule, IModuleOptimizer>>;
+public class ModuleOptimizerRegistry : Dictionary<Type, Func<Arena, Optimizer, IModule, IModuleOptimizer>>;
 public sealed class ModuleOptimizerRegistry<TOptimizer> : ModuleOptimizerRegistry
 {
-    public void Register<TModule>(Func<TOptimizer, TModule, IModuleOptimizer> factory) where TModule : IModule
-        => Add(typeof(TModule), (op, layer) => factory(ThrowIf.Not<TOptimizer>(op), ThrowIf.Not<TModule>(layer)));
+    public void Register<TModule>(Func<Arena, TOptimizer, TModule, IModuleOptimizer> factory) where TModule : IModule
+        => Add(typeof(TModule), (arena, op, layer) => factory(arena, ThrowIf.Not<TOptimizer>(op), ThrowIf.Not<TModule>(layer)));
 
     public void RegisterEmpty<TModule>() where TModule : IModule
-        => Add(typeof(TModule), static (_, _) => EmptyModuleOptimizer.Instance);
+        => Add(typeof(TModule), static (_, _, _) => EmptyModuleOptimizer.Instance);
 }

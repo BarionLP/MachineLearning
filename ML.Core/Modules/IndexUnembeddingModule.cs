@@ -3,74 +3,64 @@ using ML.Core.Attributes;
 namespace ML.Core.Modules;
 
 [GeneratedModule(IncludeSerializer: true)]
-public sealed partial class IndexUnembeddingModule(IndexOutputModule output, Matrix unembeddingMatrix) : IOutputModule<Matrix, int>
+public sealed partial class IndexUnembeddingModule(Matrix unembeddingMatrix, bool weightedRandom) : IOutputModule<Shape2D, int>
 {
-    [SubModule] public IndexOutputModule Output { get; } = output;
+    //[SubModule] public IndexOutputModule Output { get; } = output;
     [Weights] public Matrix UnembeddingMatrix { get; } = unembeddingMatrix; // stored transposed to enable weight sharing with embedding module
 
-    public int TokenCount => UnembeddingMatrix.RowCount;
-    public int EmbeddingSize => UnembeddingMatrix.ColumnCount;
+    [Property] public bool WeightedRandom { get; } = weightedRandom;
 
-    public bool OuputLogits { get; set; } = false;
+    public int TokenCount => UnembeddingMatrix.Shape.RowCount;
+    public int EmbeddingSize => UnembeddingMatrix.Shape.ColumnCount;
 
-    public IndexUnembeddingModule(IndexOutputModule output, int embeddingSize)
-        : this(output, Matrix.Create(output.TokenCount, embeddingSize)) { }
+    public bool OutputLogits { get; set; } = false;
+    public Random Random { get; set; } = Random.Shared;
 
-    public (int Output, Weight Confidence, Matrix Weights) Forward(Matrix input, Snapshot snapshot)
+    public IndexUnembeddingModule(Arena arena, int tokenCount, int embeddingSize, bool weightedRandom)
+        : this(arena.AllocateMatrix<Weight>(tokenCount, embeddingSize), weightedRandom) { }
+
+    public (int Output, Weight Confidence, ReadOnlyMatrix Weights) Forward(ReadOnlyMatrix input, Snapshot context)
     {
-        Debug.Assert(input.ColumnCount == EmbeddingSize);
+        Debug.Assert(input.Shape.ColumnCount == EmbeddingSize);
 
-        snapshot.Input = input;
+        context.Input = input;
 
-        foreach (var i in ..input.RowCount)
+        var unembedded = context.Arena.AllocateMatrix<Weight>(input.Shape.RowCount, TokenCount);
+        foreach (var i in ..input.Shape.RowCount)
         {
-            UnembeddingMatrix.MultiplyTo(input.RowRef(i), snapshot.Unembedded.RowRef(i));
+            UnembeddingMatrix.VectorMultiply(input[i], unembedded[i]);
         }
 
-        if (!OuputLogits)
+        if (!OutputLogits)
         {
-            foreach (var rowIndex in ..snapshot.Unembedded.RowCount)
+            foreach (var rowIndex in ..unembedded.Shape.RowCount)
             {
-                snapshot.Unembedded.RowRef(rowIndex).SoftMaxToSelf();
+                unembedded[rowIndex].SoftMax(unembedded[rowIndex]);
             }
         }
 
-        var (index, confidence, _) = Output.Forward(snapshot.Unembedded.RowRef(^1), snapshot.Output);
-        return (index, confidence, snapshot.Unembedded);
+        var index = WeightedRandom && !OutputLogits ? IndexOutputModule.GetWeightedRandomIndex(unembedded[^1], Random) : unembedded[^1].IndexOfMax();
+        return (index, unembedded[^1][index], unembedded);
     }
 
-    public Matrix Backward(Matrix outputGradient, Snapshot snapshot, Gradients gradients)
+    public ReadOnlyMatrix Backward(ReadOnlyMatrix outputGradient, Snapshot context, Gradients gradients)
     {
-        Debug.Assert(outputGradient.ColumnCount == TokenCount);
-        Debug.Assert(OuputLogits);
+        Debug.Assert(outputGradient.Shape.ColumnCount == TokenCount);
+        Debug.Assert(OutputLogits);
 
-        foreach (var i in ..snapshot.Input.RowCount)
+        var inputGradient = context.Arena.AllocateTensorOfShape(context.Input);
+        foreach (var i in ..context.Input.Shape.RowCount)
         {
-            VectorHelper.MultiplyToMatrixAddTo(outputGradient.RowRef(i), snapshot.Input.RowRef(i), gradients.UnembeddingMatrix);
-            UnembeddingMatrix.MultiplyTransposedTo(outputGradient.RowRef(i), snapshot.InputGradient.RowRef(i));
+            VectorExtensions.MultiplyToMatrixAdd(outputGradient[i], context.Input[i], gradients.UnembeddingMatrix);
+            UnembeddingMatrix.VectorMultiplyTransposed(outputGradient[i], inputGradient[i]);
         }
 
-        return snapshot.InputGradient;
+        return inputGradient;
     }
 
     partial class Snapshot
     {
-        public Matrix Input
-        {
-            get;
-            set
-            {
-                field = value;
-
-                UnembeddedStorage.SetSize(field.RowCount, module.TokenCount);
-                InputGradientStorage.SetSize(field);
-            }
-        }
-        public Matrix Unembedded => UnembeddedStorage.Tensor;
-        public Matrix InputGradient => InputGradientStorage.Tensor;
-
-        private readonly Dynamic<Matrix> UnembeddedStorage = new();
-        private readonly Dynamic<Matrix> InputGradientStorage = new();
+        public ReadOnlyMatrix Input { get; set; }
     }
 
     [GeneratedAdam(typeof(IndexUnembeddingModule))]

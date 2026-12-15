@@ -1,15 +1,17 @@
 namespace ML.Core.Modules;
 
-public interface IInputModule<in TIn, TArch> : IModule<TArch>
+public interface IInputModule<in TIn, TShape> : IModule<TShape>
+    where TShape : struct, IShape<TShape>
 {
-    public TArch Forward(TIn input, IModuleSnapshot snapshot);
+    public ReadOnlyTensor<Weight, TShape> Forward(TIn input, IModuleSnapshot snapshot);
 }
 
-public interface IInputModule<TIn, TArch, TSnapshot, TGradients> : IInputModule<TIn, TArch>, IModule<TArch, TSnapshot, TGradients>
+public interface IInputModule<TIn, TShape, TSnapshot, TGradients> : IInputModule<TIn, TShape>, IModule<TShape, TSnapshot, TGradients>
+    where TShape : struct, IShape<TShape>
     where TSnapshot : IModuleSnapshot
     where TGradients : IModuleGradients
 {
-    public TArch Forward(TIn input, TSnapshot snapshot);
-    TArch IInputModule<TIn, TArch>.Forward(TIn input, IModuleSnapshot snapshot)
+    public ReadOnlyTensor<Weight, TShape> Forward(TIn input, TSnapshot snapshot);
+    ReadOnlyTensor<Weight, TShape> IInputModule<TIn, TShape>.Forward(TIn input, IModuleSnapshot snapshot)
         => Forward(input, ThrowIf.Not<TSnapshot>(snapshot));
 }

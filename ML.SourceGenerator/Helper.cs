@@ -46,10 +46,7 @@ internal static class Helper
     public static bool IsGeneratedModuleAttribute(INamedTypeSymbol? symbol) => symbol is { Name: "GeneratedModuleAttribute", ContainingAssembly.Name: CoreAssemblyName, ContainingNamespace.Name: "Attributes" };
     // public static bool IsGenerateOptimizersAttribute(INamedTypeSymbol? symbol) => symbol is { Name: "GenerateOptimizersAttribute", ContainingAssembly.Name: CoreAssemblyName, ContainingNamespace.Name: "Attributes" };
     public static bool IsGeneratedAdamAttribute(INamedTypeSymbol? symbol) => symbol is { Name: "GeneratedAdamAttribute", ContainingAssembly.Name: CoreAssemblyName, ContainingNamespace.Name: "Attributes" };
-    public static bool IsVector(ITypeSymbol symbol) => symbol is { Name: "Vector", ContainingAssembly.Name: NumericsAssemblyName };
-    public static bool IsMatrix(ITypeSymbol symbol) => symbol is { Name: "Matrix", ContainingAssembly.Name: NumericsAssemblyName };
-    public static bool IsTensor(ITypeSymbol symbol) => symbol is { Name: "Tensor", ContainingAssembly.Name: NumericsAssemblyName };
-    public static bool IsTensorLike(ITypeSymbol symbol) => symbol is { Name: "Vector" or "Matrix" or "Tensor", ContainingAssembly.Name: NumericsAssemblyName };
+    public static bool IsTensorLike(ITypeSymbol symbol) => symbol is { Name: "Tensor" or "ReadOnlyTensor", ContainingAssembly.Name: NumericsAssemblyName };
 
     public static int BuildFileHeaderFor(INamedTypeSymbol type, StringBuilder sb)
     {
@@ -114,11 +111,16 @@ public sealed record ModulePropertyInfo(IPropertySymbol Property, SubModuleInfo 
 
 
 public sealed record ModuleInfo(INamedTypeSymbol Type, ImmutableArray<IPropertySymbol> Properties, ImmutableArray<ModulePropertyInfo> SubModules, ImmutableArray<IPropertySymbol> Weights, INamedTypeSymbol RootModule, string ModuleDefinitionString, ITypeSymbol ArchType, bool GenerateDataClasses, ITypeSymbol? SnapshotType, ITypeSymbol? GradientsType)
-    : SubModuleInfo(RootModule, ModuleDefinitionString, ArchType, GenerateDataClasses, SnapshotType, GradientsType);
-public record SubModuleInfo(INamedTypeSymbol RootModule, string ModuleDefinitionString, ITypeSymbol ArchType, bool GenerateDataClasses, ITypeSymbol? SnapshotType, ITypeSymbol? GradientsType)
+    : SubModuleInfo(RootModule, ModuleDefinitionString, ArchType, GenerateDataClasses, SnapshotType, GradientsType)
+{
+    public override string GradientsTypeString { get; init; } = GradientsType is null ? "IModuleGradients" : SubModules.Length > 0 || Weights.Length > 0 ? GradientsType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : "EmptyModuleData";
+    public bool NeedsGradients => SubModules.Length > 0 || Weights.Length > 0;
+}
+public record SubModuleInfo(INamedTypeSymbol RootModule, string ModuleDefinitionString, ITypeSymbol ShapeType, bool GenerateDataClasses, ITypeSymbol? SnapshotType, ITypeSymbol? GradientsType)
 {
     public string SnapshotTypeString { get; init; } = SnapshotType is null ? "IModuleSnapshot" : SnapshotType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-    public string GradientsTypeString { get; init; } = GradientsType is null ? "IModuleGradients" : GradientsType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+    public virtual string GradientsTypeString { get; init; } = GradientsType is null ? "IModuleGradients" : GradientsType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+
 
     public static SubModuleInfo? Create(INamedTypeSymbol type, bool canGenerateDataClasses)
     {
@@ -127,7 +129,7 @@ public record SubModuleInfo(INamedTypeSymbol RootModule, string ModuleDefinition
 
         var moduleDefinitionString = type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
 
-        var archType = module.Name switch
+        var shapeType = module.Name switch
         {
             InputModuleName => module.TypeArguments[1],
             _ => module.TypeArguments[0],
@@ -142,14 +144,14 @@ public record SubModuleInfo(INamedTypeSymbol RootModule, string ModuleDefinition
         var generateDataClasses = canGenerateDataClasses && snapshot is null;
         if (generateDataClasses)
         {
-            return new(module, moduleDefinitionString, archType, generateDataClasses, snapshot, gradients)
+            return new(module, moduleDefinitionString, shapeType, generateDataClasses, snapshot, gradients)
             {
                 SnapshotTypeString = $$"""{{moduleDefinitionString}}.Snapshot""",
                 GradientsTypeString = $$"""{{moduleDefinitionString}}.Gradients""",
             };
         }
 
-        return new(module, moduleDefinitionString, archType, generateDataClasses, snapshot, gradients);
+        return new(module, moduleDefinitionString, shapeType, generateDataClasses, snapshot, gradients);
     }
 
     public static ModuleInfo? CreateFull(INamedTypeSymbol type, bool canGenerateDataClasses)
@@ -163,7 +165,7 @@ public record SubModuleInfo(INamedTypeSymbol RootModule, string ModuleDefinition
         var weights = type.GetProperties().Where(static p => p.HasAttribute(IsWeightAttribute)).ToImmutableArray();
         var properties = type.GetProperties().Where(static p => p.HasAttribute(IsPropertyAttribute)).ToImmutableArray();
 
-        return new(type, properties, modules, weights, sub.RootModule, sub.ModuleDefinitionString, sub.ArchType, sub.GenerateDataClasses, sub.SnapshotType, sub.GradientsType)
+        return new(type, properties, modules, weights, sub.RootModule, sub.ModuleDefinitionString, sub.ShapeType, sub.GenerateDataClasses, sub.SnapshotType, sub.GradientsType)
         {
             SnapshotTypeString = sub.SnapshotTypeString,
             GradientsTypeString = sub.GradientsTypeString,

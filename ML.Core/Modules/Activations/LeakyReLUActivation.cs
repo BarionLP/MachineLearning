@@ -3,27 +3,29 @@ using ML.Core.Attributes;
 namespace ML.Core.Modules.Activations;
 
 [GeneratedModule(IncludeSerializer: true)]
-public sealed partial class LeakyReLUActivation(Weight alpha = 0.01f) : IActivationModule<Vector, SimpleModuleSnapshot>, IActivationModule<Matrix, SimpleModuleSnapshot>
+public sealed partial class LeakyReLUActivation(Weight alpha = 0.01f) : IActivationModule<Shape1D, SimpleModuleSnapshot>, IActivationModule<Shape2D, SimpleModuleSnapshot>
 {
     public static LeakyReLUActivation Instance => field ??= new();
 
     public Weight Alpha { get; } = alpha;
 
-    public Vector Forward(Vector input, SimpleModuleSnapshot snapshot)
+    public ReadOnlyVector Forward(ReadOnlyVector input, SimpleModuleSnapshot snapshot)
     {
         snapshot.Input = input;
-        SpanOperations.MapTo<LeakyReLUOp, Weight>(Alpha, snapshot.Input.AsSpan(), snapshot.Output.AsSpan());
-        return snapshot.Output;
+        var output = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
+        SpanOperations.MapTo<LeakyReLUOp, Weight>(Alpha, input.AsSpan(), output.AsSpan());
+        return output;
     }
 
-    public Vector Backward(Vector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
+    public ReadOnlyVector Backward(ReadOnlyVector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
     {
-        SpanOperations.MapTo<LeakyReLUGradientOp, Weight>(Alpha, snapshot.Input.AsSpan(), outputGradient.AsSpan(), snapshot.InputGradient.AsSpan());
-        return snapshot.InputGradient;
+        var inputGradient = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
+        SpanOperations.MapTo<LeakyReLUGradientOp, Weight>(Alpha, snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
+        return inputGradient;
     }
 
-    public Matrix Forward(Matrix input, SimpleModuleSnapshot snapshot) => Matrix.OfSize(input, Forward(input.Storage, snapshot));
-    public Matrix Backward(Matrix outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients) => Matrix.OfSize(outputGradient, Backward(outputGradient.Storage, snapshot, gradients));
+    public ReadOnlyMatrix Forward(ReadOnlyMatrix input, SimpleModuleSnapshot snapshot) => Forward(input.Flatten(), snapshot).ToMatrix(input.Shape);
+    public ReadOnlyMatrix Backward(ReadOnlyMatrix outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients) => Backward(outputGradient.Flatten(), snapshot, gradients).ToMatrix(outputGradient.Shape);
     
 
     private readonly ref struct LeakyReLUOp : IUnaryOperator<Weight>
@@ -40,6 +42,6 @@ public sealed partial class LeakyReLUActivation(Weight alpha = 0.01f) : IActivat
             => SimdVectorHelper.ConditionalSelect(SimdVectorHelper.GreaterThan(input, SimdVector.Zero), gradient, gradient * alpha);
     }
 
-    IModuleSnapshot IModule.CreateSnapshot() => CreateSnapshot();
-    IModuleGradients IModule.CreateGradients() => CreateGradients();
+    IModuleSnapshot IModule.CreateSnapshot(Arena arena) => CreateSnapshot(arena);
+    IModuleGradients IModule.CreateGradients(Arena arena) => CreateGradients(arena);
 }

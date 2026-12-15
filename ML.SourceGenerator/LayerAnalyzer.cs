@@ -6,7 +6,7 @@ namespace ML.SourceGenerator;
 public sealed class LayerAnalyzer : DiagnosticAnalyzer
 {
     private static readonly DiagnosticDescriptor WeightsMustBeTensors = new(
-       "ML001", "Non-Tensor used as Weights", "WeightsAttribute can only be used on Tensors not {0}", "Usage", DiagnosticSeverity.Warning, isEnabledByDefault: true
+       "ML001", "Non-Tensor used as Weights", "WeightsAttribute can only be used on (ReadOnly)Tensors not {0}", "Usage", DiagnosticSeverity.Warning, isEnabledByDefault: true
     );
     private static readonly DiagnosticDescriptor InvalidGeneratedModule = new(
         "ML002", "Invalid GeneratedModuleAttribute", "GeneratedModuleAttribute can only be used on instances of IModule", "Usage", DiagnosticSeverity.Error, isEnabledByDefault: true

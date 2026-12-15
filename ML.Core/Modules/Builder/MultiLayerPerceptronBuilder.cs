@@ -5,34 +5,34 @@ namespace ML.Core.Modules.Builder;
 
 public sealed class MultiLayerPerceptronBuilder
 {
-    private readonly List<(int input, int output, IActivationModule<Vector> activation)> layers = [];
+    private readonly List<(int input, int output, IActivationModule<Shape1D> activation)> layers = [];
     private int nextInput;
     public static MultiLayerPerceptronBuilder Create(int inputNodes) => new() { nextInput = inputNodes };
 
-    public MultiLayerPerceptronBuilder AddLayer(int outputNodes, IActivationModule<Vector> activation)
+    public MultiLayerPerceptronBuilder AddLayer(int outputNodes, IActivationModule<Shape1D> activation)
     {
         layers.Add((nextInput, outputNodes, activation));
         nextInput = outputNodes;
         return this;
     }
 
-    public MultiLayerPerceptronBuilder AddLayer(int outputNodes, Func<int, int, IActivationModule<Vector>> activation)
+    public MultiLayerPerceptronBuilder AddLayer(int outputNodes, Func<int, int, IActivationModule<Shape1D>> activation)
     {
         layers.Add((nextInput, outputNodes, activation.Invoke(nextInput, outputNodes)));
         nextInput = outputNodes;
         return this;
     }
 
-    public SequenceModule<Vector> Build() => new()
+    public SequenceModule<Shape1D> Build(Arena arena) => new()
     {
-        Inner = [.. layers.SelectMany(d => (IEnumerable<IHiddenModule<Vector>>)[new LinearVectorModule(d.input, d.output), d.activation])],
+        Inner = [.. layers.SelectMany(d => (IEnumerable<IHiddenModule<Shape1D>>)[new LinearVectorModule(arena, d.input, d.output), d.activation])],
     };
 
-    public SequenceModule<Vector> BuildAndInit(Random random)
+    public SequenceModule<Shape1D> BuildAndInit(Arena arena, Random random)
     {
-        var module = Build();
+        var module = Build(arena);
 
-        new SequenceModule<Vector>.Initializer
+        new SequenceModule<Shape1D>.Initializer
         {
             Inner = [.. GetIniters()],
         }.Init(module);

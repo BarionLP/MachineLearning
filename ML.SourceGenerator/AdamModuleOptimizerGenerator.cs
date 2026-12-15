@@ -42,7 +42,7 @@ internal sealed class AdamModuleOptimizerGenerator : IIncrementalGenerator
 
 
         sb.AppendLine($$"""
-        (AdamOptimizer optimizer, {{moduleInfo.ModuleDefinitionString}} module) : IModuleOptimizer<{{moduleInfo.GradientsTypeString}}>
+        (global::Ametrin.Numerics.Arena arena, AdamOptimizer optimizer, {{moduleInfo.ModuleDefinitionString}} module) : IModuleOptimizer<{{moduleInfo.GradientsTypeString}}>
         {
         """);
 
@@ -55,7 +55,7 @@ internal sealed class AdamModuleOptimizerGenerator : IIncrementalGenerator
         foreach (var submodule in moduleInfo.SubModules)
         {
             sb.AppendLine($$"""
-            public IModuleOptimizer {{submodule.Name}}Optimizer { get; } = optimizer.CreateModuleOptimizer(module.{{submodule.Name}});
+            public IModuleOptimizer {{submodule.Name}}Optimizer { get; } = optimizer.CreateModuleOptimizer(arena, module.{{submodule.Name}});
         """);
         }
 
@@ -63,8 +63,8 @@ internal sealed class AdamModuleOptimizerGenerator : IIncrementalGenerator
         {
             sb.AppendLine($$"""
 
-            public {{weight.Type}} FirstMoment{{weight.Name}} { get; } = {{weight.Type}}.OfSize(module.{{weight.Name}});
-            public {{weight.Type}} SecondMoment{{weight.Name}} { get; } = {{weight.Type}}.OfSize(module.{{weight.Name}});
+            public {{weight.Type}} FirstMoment{{weight.Name}} { get; } = arena.AllocateTensorOfShape(module.{{weight.Name}}.AsReadOnly());
+            public {{weight.Type}} SecondMoment{{weight.Name}} { get; } = arena.AllocateTensorOfShape(module.{{weight.Name}}.AsReadOnly());
         """);
         }
 
@@ -124,8 +124,8 @@ internal sealed class AdamModuleOptimizerGenerator : IIncrementalGenerator
         {
             sb.AppendLine($$"""
         
-                FirstMoment{{weight.Name}}.ResetZero();
-                SecondMoment{{weight.Name}}.ResetZero();
+                FirstMoment{{weight.Name}}.AsSpan().Clear();
+                SecondMoment{{weight.Name}}.AsSpan().Clear();
         """);
         }
 
@@ -135,7 +135,7 @@ internal sealed class AdamModuleOptimizerGenerator : IIncrementalGenerator
             [System.Runtime.CompilerServices.ModuleInitializer]
             internal static void Register()
             {
-                global::ML.Core.Training.AdamOptimizer.Registry.Register<{{moduleInfo.ModuleDefinitionString}}>(static (op, module) => new {{optimizer.Name}}(op, module));
+                global::ML.Core.Training.AdamOptimizer.Registry.Register<{{moduleInfo.ModuleDefinitionString}}>(static (arena, op, module) => new {{optimizer.Name}}(arena, op, module));
             }
         """);
 

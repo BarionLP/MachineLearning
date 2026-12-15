@@ -3,65 +3,50 @@ using ML.Core.Attributes;
 namespace ML.Core.Modules;
 
 [GeneratedModule(IncludeSerializer: true)]
-public sealed partial class LinearMatrixModule(Matrix weights, Vector biases) : IHiddenModule<Matrix>
+public sealed partial class LinearMatrixModule(Matrix weights, Vector biases) : IHiddenModule<Shape2D>
 {
     [Weights] public Matrix Weights { get; } = weights;
     [Weights] public Vector Biases { get; } = biases;
 
-    public int InputColumnCount => Weights.RowCount;
-    public int OutputColumnCount => Weights.ColumnCount;
+    public int InputColumnCount => Weights.Shape.RowCount;
+    public int OutputColumnCount => Weights.Shape.ColumnCount;
 
-    public LinearMatrixModule(int inputColumnCount, int outputColumnCount)
-        : this(Matrix.Create(inputColumnCount, outputColumnCount), Vector.Create(outputColumnCount)) { }
+    public LinearMatrixModule(Arena arena, int inputColumnCount, int outputColumnCount)
+        : this(arena.AllocateMatrix<Weight>(inputColumnCount, outputColumnCount), arena.AllocateVector<Weight>(outputColumnCount)) { }
 
-    public Matrix Forward(Matrix input, Snapshot snapshot)
+    public ReadOnlyMatrix Forward(ReadOnlyMatrix input, Snapshot context)
     {
-        Debug.Assert(input.ColumnCount == InputColumnCount);
+        Debug.Assert(input.Shape.ColumnCount == InputColumnCount);
 
-        snapshot.Input = input;
+        context.Input = input;
 
-        input.MultiplyTo(Weights, snapshot.Weighted);
-        foreach (var rowIndex in ..snapshot.Weighted.RowCount)
+        var weighted = context.Arena.AllocateMatrix<Weight>(input.Shape.RowCount, OutputColumnCount);
+        input.MatrixMultiply(Weights, weighted);
+
+        var biased = context.Arena.AllocateMatrix<Weight>(input.Shape.RowCount, OutputColumnCount);
+        foreach (var rowIndex in ..weighted.Shape.RowCount)
         {
-            snapshot.Weighted.RowRef(rowIndex).AddTo(Biases, snapshot.Biased.RowRef(rowIndex));
+            weighted[rowIndex].Add(Biases, biased[rowIndex]);
         }
-        return snapshot.Biased;
+        return biased;
     }
 
-    public Matrix Backward(Matrix outputGradient, Snapshot snapshot, Gradients gradients)
+    public ReadOnlyMatrix Backward(ReadOnlyMatrix outputGradient, Snapshot context, Gradients gradients)
     {
-        foreach (var rowIndex in ..outputGradient.RowCount)
+        foreach (var rowIndex in ..outputGradient.Shape.RowCount)
         {
-            gradients.Biases.AddToSelf(outputGradient.RowRef(rowIndex));
+            gradients.Biases.Add(outputGradient[rowIndex], gradients.Biases);
         }
 
-        snapshot.Input.TransposeLeftMultiplyAddTo(outputGradient, gradients.Weights);
-        outputGradient.TransposeRightMultiplyTo(Weights, snapshot.InputGradient);
-        return snapshot.InputGradient;
+        var inputGradient = context.Arena.AllocateTensorOfShape(context.Input);
+        context.Input.TransposeLeftMatrixMultiplyAdd(outputGradient, gradients.Weights);
+        outputGradient.TransposeRightMatrixMultiply(Weights, inputGradient);
+        return inputGradient;
     }
 
     partial class Snapshot
     {
-        public Matrix Input
-        {
-            get;
-            set
-            {
-                field = value;
-
-                WeightedStorage.SetSize(field.RowCount, module.OutputColumnCount);
-                BiasedStorage.SetSize(field.RowCount, module.OutputColumnCount);
-                InputGradientStorage.SetSize(field);
-            }
-        }
-
-        public Matrix Weighted => WeightedStorage.Tensor;
-        public Matrix Biased => BiasedStorage.Tensor;
-        public Matrix InputGradient => InputGradientStorage.Tensor;
-
-        private readonly Dynamic<Matrix> WeightedStorage = new();
-        private readonly Dynamic<Matrix> BiasedStorage = new();
-        private readonly Dynamic<Matrix> InputGradientStorage = new();
+        public ReadOnlyMatrix Input { get; set; }
     }
 
     [GeneratedAdam(typeof(LinearMatrixModule))]

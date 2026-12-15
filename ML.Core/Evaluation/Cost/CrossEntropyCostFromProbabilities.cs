@@ -9,7 +9,7 @@ namespace ML.Core.Evaluation.Cost;
 public sealed class CrossEntropyCostFromProbabilities : ICostFunction
 {
     public static CrossEntropyCostFromProbabilities Instance => field ??= new();
-    const Weight EPSILON = 1e-7f;
+    public const Weight EPSILON = 1e-7f;
 
     public Weight Cost(Weight output, Weight expected)
     {

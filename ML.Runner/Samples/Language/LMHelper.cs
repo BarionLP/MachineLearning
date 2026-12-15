@@ -37,7 +37,8 @@ public static class LMHelper
         int prediction;
         string token;
         Weight confidence;
-        using var snapshot = model.CreateSnapshot();
+        using var arena = new Arena();
+        using var snapshot = model.CreateSnapshot(arena);
         do
         {
             (prediction, confidence) = model.Forward(input, snapshot);
@@ -45,6 +46,7 @@ public static class LMHelper
             input = input[0] == fillerToken ? [.. input[1..], prediction] : [.. input, prediction];
             SetConsoleTextColor(confidence);
             Console.Write(token);
+            arena.Reset();
         } while (!EndTokens.Contains(token) && input.Length <= contextSize);
         Console.Write("End");
         Console.Write("\u001b[0m"); // reset color

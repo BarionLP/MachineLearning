@@ -7,50 +7,21 @@ namespace ML.Runner.Samples.Language;
 
 public static class LanguageDataHelper
 {
-    public static IEnumerable<TrainingEntry<int[], Vector, int>> ToTrainingData(this IEnumerable<(int[], int)> source, int tokenCount)
+    public static IEnumerable<TrainingEntry<int[], int, int>> ToTrainingData(this IEnumerable<(int[], int)> source)
     {
-        var cache = BuildExpectedWeightCache(tokenCount);
-
         return source.Select(MapData);
 
-        TrainingEntry<int[], Vector, int> MapData((int[] Input, int Expected) e)
-        {
-            return new(e.Input, cache[e.Expected], e.Expected);
-        }
+        static TrainingEntry<int[], int, int> MapData((int[] Input, int Expected) e) => new(e.Input, e.Expected, e.Expected);
     }
 
+    public static IEnumerable<TrainingEntry<int[], int[], int>> ToTrainingDataMatrix(this IEnumerable<(int[] Input, int Expected)> source)
+        => source.Where(static e => e.Input.Length > 0).Select(p => ToTrainingDataMatrix(p.Input, p.Expected));
 
-    public static IEnumerable<TrainingEntry<int[], Matrix, int>> ToTrainingDataMatrix(this IEnumerable<(int[] Input, int Expected)> source, int tokenCount)
+    public static TrainingEntry<int[], int[], int> ToTrainingDataMatrix(int[] input, int expected)
     {
-        var cache = BuildExpectedWeightCache(tokenCount);
-
-        return source.ToTrainingDataMatrix(cache);
-    }
-
-
-    public static IEnumerable<TrainingEntry<int[], Matrix, int>> ToTrainingDataMatrix(this IEnumerable<(int[] Input, int Expected)> source, FrozenDictionary<int, Vector> cache)
-        => source.Where(static e => e.Input.Length > 0).Select(p => ToTrainingDataMatrix(p.Input, p.Expected, cache));
-
-    public static TrainingEntry<int[], Matrix, int> ToTrainingDataMatrix(int[] input, int expected, FrozenDictionary<int, Vector> cache)
-    {
-        var expectedWeights = Matrix.Create(input.Length, cache.Count);
-
-        foreach (var i in 1..input.Length)
-        {
-            cache[input[i]].CopyTo(expectedWeights.RowRef(i - 1));
-        }
-
-        cache[expected].CopyTo(expectedWeights.RowRef(input.Length - 1));
-
-        return new(input, expectedWeights, expected);
-    }
-
-    public static FrozenDictionary<int, Vector> BuildExpectedWeightCache(int tokenCount) => Enumerable.Range(0, tokenCount).Select(i =>
-    {
-        var vector = Vector.Create(tokenCount);
-        vector[i] = 1;
-        return KeyValuePair.Create(i, vector);
-    }).ToFrozenDictionary();
+        int[] target = [..input.AsSpan(1..), expected];
+        return new(input, target, expected);
+}
 
     public static IEnumerable<IEnumerable<int>> Tokenize(this IEnumerable<string> source, ITokenizer<string> tokenizer)
         => source.Select(tokenizer.Tokenize);

@@ -1,104 +1,96 @@
-using System.Numerics.Tensors;
 using ML.Core.Attributes;
 using ML.Core.Training;
 
 namespace ML.Core.Modules;
 
 [GeneratedModule(IncludeSerializer: true)]
-public sealed partial class IndexEmbeddingModule(Matrix embeddingMatrix) : IInputModule<int[], Matrix>
+public sealed partial class IndexEmbeddingModule(Matrix embeddingMatrix) : IInputModule<int[], Shape<Ametrin.Numerics.Shape1D>>
 {
     [Weights] public Matrix EmbeddingMatrix { get; } = embeddingMatrix;
 
-    public int TokenCount => EmbeddingMatrix.RowCount;
-    public int EmbeddingSize => EmbeddingMatrix.ColumnCount;
+    public int TokenCount => EmbeddingMatrix.Shape.RowCount;
+    public int EmbeddingSize => EmbeddingMatrix.Shape.ColumnCount;
 
-    public IndexEmbeddingModule(int tokenCount, int embeddingSize)
-        : this(Matrix.Create(tokenCount, embeddingSize)) { }
+    public IndexEmbeddingModule(Arena arena, int tokenCount, int embeddingSize)
+        : this(arena.AllocateMatrix<Weight>(tokenCount, embeddingSize)) { }
 
-    public Matrix Forward(int[] input, Snapshot snapshot)
+    public ReadOnlyMatrix Forward(int[] input, Snapshot snapshot)
     {
         snapshot.Input = input;
-
+        var output = snapshot.Arena.AllocateMatrix<Weight>(input.Length, EmbeddingSize);
         foreach (var i in ..input.Length)
         {
-            GetEmbedding(input[i]).CopyTo(snapshot.Output.RowSpan(i));
+            GetEmbedding(input[i]).CopyTo(output[i].AsSpan());
         }
 
-        return snapshot.Output;
+        return output;
     }
 
-    public Matrix Backward(Matrix outputGradients, Snapshot snapshot, Gradients gradients)
+    public ReadOnlyMatrix Backward(ReadOnlyMatrix outputGradients, Snapshot snapshot, Gradients gradients)
     {
         foreach (var i in ..snapshot.Input.Length)
         {
             var token = snapshot.Input[i];
             gradients.TouchedTokens.Add(token);
-            var embeddingGradient = gradients.EmbeddingMatrix.RowSpan(token);
-            TensorPrimitives.Add(embeddingGradient, outputGradients.RowSpan(i), embeddingGradient);
+            var embeddingGradient = gradients.EmbeddingMatrix[token];
+            embeddingGradient.Add(outputGradients[i], embeddingGradient);
         }
 
-        return Matrix.Empty;
+        return default;
     }
 
     private Span<Weight> GetEmbedding(int index)
     {
-        if (index < 0 || index >= EmbeddingMatrix.RowCount)
+        if (index < 0 || index >= EmbeddingMatrix.Shape.RowCount)
         {
             throw new ArgumentException($"Unknown token: {index}");
         }
 
-        return EmbeddingMatrix.RowSpan(index);
+        return EmbeddingMatrix[index].AsSpan();
     }
 
     static IndexEmbeddingModule()
     {
-        AdamOptimizer.Registry.Register<IndexEmbeddingModule>(static (op, module) => new Adam(op, module));
+        AdamOptimizer.Registry.Register<IndexEmbeddingModule>(static (arena, op, module) => new Adam(arena, op, module));
     }
 
 
     partial class Snapshot
     {
-        public int[] Input
-        {
-            get;
-            set
-            {
-                field = value;
-                OutputStorage.SetSize(field.Length, module.EmbeddingSize);
-            }
-        } = [];
-
-        public Matrix Output => OutputStorage.Tensor;
-
-        private readonly Dynamic<Matrix> OutputStorage = new();
+        public int[] Input { get; set; } = [];
     }
 
     partial class Gradients
     {
         public HashSet<int> TouchedTokens { get; } = [];
 
-        private void OnReset()
+        private void OnAdd(Gradients other)
+        {
+            TouchedTokens.UnionWith(other.TouchedTokens);
+        }
+
+        private void OnClear()
         {
             TouchedTokens.Clear();
         }
     }
 
-    public partial class Adam(AdamOptimizer optimizer, IndexEmbeddingModule module) : IModuleOptimizer<Gradients>
+    public partial class Adam(Arena arena, AdamOptimizer optimizer, IndexEmbeddingModule module) : IModuleOptimizer<Gradients>
     {
         public IndexEmbeddingModule Module { get; } = module;
         public AdamOptimizer Optimizer { get; } = optimizer;
 
-        public Matrix FirstMomentEmbeddingMatrix { get; } = Matrix.OfSize(module.EmbeddingMatrix);
-        public Matrix SecondMomentEmbeddingMatrix { get; } = Matrix.OfSize(module.EmbeddingMatrix);
+        public Matrix FirstMomentEmbeddingMatrix { get; } = arena.AllocateTensorOfShape(module.EmbeddingMatrix.AsReadOnly());
+        public Matrix SecondMomentEmbeddingMatrix { get; } = arena.AllocateTensorOfShape(module.EmbeddingMatrix.AsReadOnly());
 
         public void Apply(Gradients gradients)
         {
             foreach (var token in gradients.TouchedTokens)
             {
-                var gradient = gradients.EmbeddingMatrix.RowSpan(token);
-                var firstMoment = FirstMomentEmbeddingMatrix.RowSpan(token);
-                var secondMoment = SecondMomentEmbeddingMatrix.RowSpan(token);
-                var weights = Module.EmbeddingMatrix.RowSpan(token);
+                var gradient = gradients.EmbeddingMatrix[token].AsSpan();
+                var firstMoment = FirstMomentEmbeddingMatrix[token].AsSpan();
+                var secondMoment = SecondMomentEmbeddingMatrix[token].AsSpan();
+                var weights = Module.EmbeddingMatrix[token].AsSpan();
 
                 SpanOperations.MapTo(Optimizer.FirstMomentEstimateOperation, firstMoment, gradient, firstMoment);
                 SpanOperations.MapTo(Optimizer.SecondMomentEstimateOperation, secondMoment, gradient, secondMoment);
@@ -111,8 +103,8 @@ public sealed partial class IndexEmbeddingModule(Matrix embeddingMatrix) : IInpu
 
         public void FullReset()
         {
-            FirstMomentEmbeddingMatrix.ResetZero();
-            SecondMomentEmbeddingMatrix.ResetZero();
+            FirstMomentEmbeddingMatrix.AsSpan().Clear();
+            SecondMomentEmbeddingMatrix.AsSpan().Clear();
         }
     }
 }

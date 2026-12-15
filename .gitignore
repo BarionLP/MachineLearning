@@ -59,7 +59,6 @@ dlldata.c
 
 # Benchmark Results
 BenchmarkDotNet.Artifacts/
-.bdn/
 
 # .NET
 project.lock.json
@@ -389,11 +388,6 @@ FodyWeavers.xsd
 
 # VS Code files for those working on multiple tools
 .vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-*.code-workspace
 
 # Official VS Code C# Dev Kit Extension exclusion
 *.lscache

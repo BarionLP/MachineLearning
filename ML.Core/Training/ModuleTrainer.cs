@@ -8,23 +8,23 @@ using ML.Core.Data.Training;
 
 namespace ML.Core.Training;
 
-public sealed class EmbeddedModuleTrainer<TIn, TArch, TOut>
-    where TArch : struct, ITensorLike<TArch>
+public sealed class EmbeddedModuleTrainer<TIn, TShape, TTarget, TOut>
+    where TShape : struct, IShape<TShape>
 {
-    public EmbeddedModule<TIn, TArch, TOut> Module { get; }
+    public EmbeddedModule<TIn, TShape, TOut> Module { get; }
     public TrainingConfig Config { get; }
-    public required ITrainingDataSource<TrainingEntry<TIn, TArch, TOut>> TrainingData { get; init; }
-    public required ICostFunction<TArch> CostFunction { get; init; }
+    public required ITrainingDataSource<TrainingEntry<TIn, TTarget, TOut>> TrainingData { get; init; }
+    public required ICostFunction<TShape, TTarget> CostFunction { get; init; }
     public ModuleDataPool DataPool { get; }
 
     private Optimizer Optimizer => Config.Optimizer;
     private readonly IModuleOptimizer moduleOptimizer;
 
-    public EmbeddedModuleTrainer(EmbeddedModule<TIn, TArch, TOut> module, TrainingConfig config)
+    public EmbeddedModuleTrainer(Arena staticArena, EmbeddedModule<TIn, TShape, TOut> module, TrainingConfig config)
     {
         Module = module;
         Config = config;
-        moduleOptimizer = Optimizer.CreateModuleOptimizer(module);
+        moduleOptimizer = Optimizer.CreateModuleOptimizer(staticArena, module);
         DataPool = new(module);
     }
 
@@ -100,14 +100,14 @@ public sealed class EmbeddedModuleTrainer<TIn, TArch, TOut>
         }
     }
 
-    public EvaluationResult RunBatch(IEnumerable<TrainingEntry<TIn, TArch, TOut>> batch)
+    public EvaluationResult RunBatch(IEnumerable<TrainingEntry<TIn, TTarget, TOut>> batch)
     {
         var timeStamp = Stopwatch.GetTimestamp();
 
         using var context = ThreadedTrainer.Train(batch, DataPool, Config.Threading, (entry, context) =>
         {
-            var (output, condfidence, cost) = RunEntry(entry, (EmbeddedModule<TIn, TArch, TOut>.Gradients)context.Gradients);
-            if (EqualityComparer<TOut>.Default.Equals(output, entry.ExpectedValue))
+            var (output, condfidence, cost) = RunEntry(entry, (EmbeddedModule<TIn, TShape, TOut>.Gradients)context.Gradients);
+            if (EqualityComparer<TOut>.Default.Equals(output, entry.ExpectedOutput))
             {
                 context.CorrectCount++;
                 context.CorrectConfidenceSum += condfidence;
@@ -135,21 +135,19 @@ public sealed class EmbeddedModuleTrainer<TIn, TArch, TOut>
         };
     }
 
-    private (TOut output, Weight confidence, Weight cost) RunEntry(TrainingEntry<TIn, TArch, TOut> entry, EmbeddedModule<TIn, TArch, TOut>.Gradients gradients)
+    private (TOut output, Weight confidence, Weight cost) RunEntry(TrainingEntry<TIn, TTarget, TOut> entry, EmbeddedModule<TIn, TShape, TOut>.Gradients gradients)
     {
-        using var marker = DataPool.RentSnapshot();
-        var snapshot = (EmbeddedModule<TIn, TArch, TOut>.Snapshot)marker.Snapshot;
+        using var marker = DataPool.RentContext();
+        var snapshot = (EmbeddedModule<TIn, TShape, TOut>.Snapshot)marker.Snapshot;
 
         var (output, condfidence, outputWeights) = Module.Forward(entry.InputValue, snapshot);
 
-        NumericsDebug.AssertSameDimensions(outputWeights, entry.ExpectedWeights);
-        using var outputGradientStorage = ArrayPool<Weight>.Shared.RentNumerics(outputWeights.FlatCount);
-        var outputGradient = TArch.OfSize(outputWeights, outputGradientStorage);
-        CostFunction.DerivativeTo(outputWeights, entry.ExpectedWeights, outputGradient);
+        var outputGradient = snapshot.Arena.AllocateTensorOfShape(outputWeights);
+        CostFunction.DerivativeTo(outputWeights, entry.CostTarget, outputGradient);
 
         var inputGradient = Module.Backward(outputGradient, snapshot, gradients);
 
-        return (output, condfidence, CostFunction.TotalCost(outputWeights, entry.ExpectedWeights));
+        return (output, condfidence, CostFunction.TotalCost(snapshot.Arena, outputWeights, entry.CostTarget));
     }
 
     public void FullReset()

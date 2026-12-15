@@ -32,11 +32,12 @@ public sealed class ModuleGenerator : IIncrementalGenerator
 
         var sb = new StringBuilder();
 
+        sb.AppendLine($$"""using global::ML.Core.Modules;""");
+
         if (includeSerializer)
         {
+            // sb.AppendLine($$"""using global::ML.Core.Converters;""");
             sb.AppendLine($$"""using global::Ametrin.Serializer;""");
-            sb.AppendLine($$"""using global::ML.Core.Converters;""");
-            sb.AppendLine($$"""using global::ML.Core.Modules;""");
             sb.AppendLine();
             sb.AppendLine();
         }
@@ -47,7 +48,7 @@ public sealed class ModuleGenerator : IIncrementalGenerator
         partial class {{moduleInfo.ModuleDefinitionString}}
         """);
 
-        if (moduleInfo.GenerateDataClasses || includeSerializer)
+        if (moduleInfo.GenerateDataClasses) // || includeSerializer
         {
             sb.Append($$""" : """);
         }
@@ -56,26 +57,26 @@ public sealed class ModuleGenerator : IIncrementalGenerator
         {
             sb.Append(moduleInfo.RootModule.Name switch
             {
-                ModuleName => $$"""{{ModuleName}}<{{moduleInfo.ArchType}}, {{moduleInfo.SnapshotTypeString}}, {{moduleInfo.GradientsTypeString}}>""",
-                HiddenModuleName => $$"""{{HiddenModuleName}}<{{moduleInfo.ArchType}}, {{moduleInfo.SnapshotTypeString}}, {{moduleInfo.GradientsTypeString}}>""",
-                InputModuleName => $$"""{{InputModuleName}}<{{moduleInfo.RootModule.TypeArguments[0]}}, {{moduleInfo.ArchType}}, {{moduleInfo.SnapshotTypeString}}, {{moduleInfo.GradientsTypeString}}>""",
-                OutputModuleName => $$"""{{OutputModuleName}}<{{moduleInfo.ArchType}}, {{moduleInfo.RootModule.TypeArguments[1]}}, {{moduleInfo.SnapshotTypeString}}, {{moduleInfo.GradientsTypeString}}>""",
+                ModuleName => $$"""{{ModuleName}}<{{moduleInfo.ShapeType}}, {{moduleInfo.SnapshotTypeString}}, {{moduleInfo.GradientsTypeString}}>""",
+                HiddenModuleName => $$"""{{HiddenModuleName}}<{{moduleInfo.ShapeType}}, {{moduleInfo.SnapshotTypeString}}, {{moduleInfo.GradientsTypeString}}>""",
+                InputModuleName => $$"""{{InputModuleName}}<{{moduleInfo.RootModule.TypeArguments[0]}}, {{moduleInfo.ShapeType}}, {{moduleInfo.SnapshotTypeString}}, {{moduleInfo.GradientsTypeString}}>""",
+                OutputModuleName => $$"""{{OutputModuleName}}<{{moduleInfo.ShapeType}}, {{moduleInfo.RootModule.TypeArguments[1]}}, {{moduleInfo.SnapshotTypeString}}, {{moduleInfo.GradientsTypeString}}>""",
                 _ => throw new NotImplementedException($"cannot impl {moduleInfo.RootModule.Name}"),
             });
         }
 
         if (includeSerializer)
         {
-            if (moduleInfo.GenerateDataClasses)
-            {
-                sb.Append($$""", """);
-            }
-            sb.Append($$"""ISerializationConverter<{{moduleInfo.ModuleDefinitionString}}>""");
+            // if (moduleInfo.GenerateDataClasses)
+            // {
+            //     sb.Append($$""", """);
+            // }
+            // sb.Append($$"""ISerializationConverter<{{moduleInfo.ModuleDefinitionString}}>""");
         }
 
         sb.AppendLine();
 
-        var parameterCount = string.Join(" + ", [.. moduleInfo.SubModules.Select(m => $"{m.Name}.ParameterCount"), .. moduleInfo.Weights.Select(w => $"(ulong){w.Name}.FlatCount")]);
+        var parameterCount = string.Join(" + ", [.. moduleInfo.SubModules.Select(m => $"{m.Name}.ParameterCount"), .. moduleInfo.Weights.Select(w => $"(ulong){w.Name}.Shape.ElementCount")]);
         if (string.IsNullOrEmpty(parameterCount))
         {
             parameterCount = "0";
@@ -84,16 +85,19 @@ public sealed class ModuleGenerator : IIncrementalGenerator
         {
             public ulong ParameterCount => {{parameterCount}};
 
-            public {{moduleInfo.SnapshotTypeString}} CreateSnapshot() => {{(IsEmptyModuleData(moduleInfo.SnapshotType) ? "global::ML.Core.Modules.EmptyModuleData.Instance" : "new(this)")}};
-            public {{moduleInfo.GradientsTypeString}} CreateGradients() => {{(IsEmptyModuleData(moduleInfo.GradientsType) ? "global::ML.Core.Modules.EmptyModuleData.Instance" : "new(this)")}};
+            public {{moduleInfo.SnapshotTypeString}} CreateSnapshot(global::Ametrin.Numerics.Arena arena) => {{(IsEmptyModuleData(moduleInfo.SnapshotType) ? "new EmptyModuleData(arena)" : "new(arena, this)")}};
+            public {{moduleInfo.GradientsTypeString}} CreateGradients(global::Ametrin.Numerics.Arena arena) => {{(IsEmptyModuleData(moduleInfo.GradientsType) ? "new EmptyModuleData(arena)" : "new(arena, this)")}};
         """);
 
         if (moduleInfo.GenerateDataClasses)
         {
             sb.AppendLine();
             GenerateSnapshot(sb, moduleInfo);
-            sb.AppendLine();
-            GenerateGradients(sb, moduleInfo);
+            if (moduleInfo.NeedsGradients)
+            {
+                sb.AppendLine();
+                GenerateGradients(sb, moduleInfo);
+            }
         }
 
         if (IsEmptyModuleData(moduleInfo.GradientsType))
@@ -111,7 +115,7 @@ public sealed class ModuleGenerator : IIncrementalGenerator
         if (includeSerializer)
         {
             sb.AppendLine();
-            GenerateSerializer(sb, moduleInfo);
+            //GenerateSerializer(sb, moduleInfo);
         }
 
 
@@ -130,14 +134,17 @@ public sealed class ModuleGenerator : IIncrementalGenerator
     private static void GenerateSnapshot(StringBuilder sb, ModuleInfo moduleInfo)
     {
         sb.AppendLine($$"""
-            public sealed partial class Snapshot({{moduleInfo.ModuleDefinitionString}} module) : IModuleSnapshot
+        #pragma warning disable CS9113 // Error: Parameter is unread.
+            public sealed partial class Snapshot(global::Ametrin.Numerics.Arena arena, {{moduleInfo.ModuleDefinitionString}} module) : IModuleSnapshot
+        #pragma warning restore CS9113 // Parameter is unread.    
             {
+                public global::Ametrin.Numerics.Arena Arena { get; } = arena;
         """);
 
         foreach (var sub in moduleInfo.SubModules)
         {
             sb.AppendLine($$"""
-                public {{sub.Module.SnapshotTypeString}} {{sub.Name}} { get; } = module.{{sub.Name}}.CreateSnapshot();
+                public {{sub.Module.SnapshotTypeString}} {{sub.Name}} { get; } = module.{{sub.Name}}.CreateSnapshot(arena);
         """);
         }
 
@@ -146,13 +153,6 @@ public sealed class ModuleGenerator : IIncrementalGenerator
                 public void Dispose()
                 {
         """);
-
-        foreach (var sub in moduleInfo.SubModules)
-        {
-            sb.AppendLine($$"""
-                    {{sub.Name}}.Dispose();
-        """);
-        }
 
         if (moduleInfo.Type.GetTypeMembers().FirstOrDefault(static t => t is { Name: "Snapshot" }) is { } snapshotType)
         {
@@ -189,21 +189,21 @@ public sealed class ModuleGenerator : IIncrementalGenerator
     private static void GenerateGradients(StringBuilder sb, ModuleInfo moduleInfo)
     {
         sb.AppendLine($$"""
-            public sealed partial class Gradients({{moduleInfo.ModuleDefinitionString}} module) : IModuleGradients<Gradients>
+            public sealed partial class Gradients(global::Ametrin.Numerics.Arena arena, {{moduleInfo.ModuleDefinitionString}} module) : IModuleGradients<Gradients>
             {
         """);
 
         foreach (var sub in moduleInfo.SubModules)
         {
             sb.AppendLine($$"""
-                public {{sub.Module.GradientsTypeString}} {{sub.Name}} { get; } = module.{{sub.Name}}.CreateGradients();
+                public {{sub.Module.GradientsTypeString}} {{sub.Name}} { get; } = module.{{sub.Name}}.CreateGradients(arena);
         """);
         }
 
         foreach (var weight in moduleInfo.Weights)
         {
             sb.AppendLine($$"""
-                public {{weight.Type}} {{weight.Name}} { get; } = {{weight.Type}}.OfSize(module.{{weight.Name}});
+                public {{weight.Type}} {{weight.Name}} { get; } = arena.AllocateTensorOfShape(module.{{weight.Name}}.AsReadOnly());
         """);
         }
 
@@ -212,6 +212,16 @@ public sealed class ModuleGenerator : IIncrementalGenerator
                 public void Add(Gradients other)
                 {
         """);
+
+        if (moduleInfo.Type.GetTypeMembers().FirstOrDefault(static t => t is { Name: "Gradients" }) is { } gradientsType)
+        {
+            if (gradientsType.GetMembers().Any(static m => m is IMethodSymbol { Name: "OnAdd" }))
+            {
+                sb.AppendLine("""
+                    OnAdd(other);
+        """);
+            }
+        }
 
         foreach (var module in moduleInfo.SubModules)
         {
@@ -223,37 +233,37 @@ public sealed class ModuleGenerator : IIncrementalGenerator
         foreach (var weight in moduleInfo.Weights)
         {
             sb.AppendLine($$"""
-                    {{weight.Name}}.AddToSelf(other.{{weight.Name}});
+                    {{weight.Name}}.Add(other.{{weight.Name}}, {{weight.Name}});
         """);
         }
 
         sb.AppendLine($$"""
                 }
 
-                public void Reset()
+                public void Clear()
                 {
         """);
 
         foreach (var module in moduleInfo.SubModules)
         {
             sb.AppendLine($$"""
-                    {{module.Name}}.Reset();
+                    {{module.Name}}.Clear();
         """);
         }
 
         foreach (var weight in moduleInfo.Weights)
         {
             sb.AppendLine($$"""
-                    {{weight.Name}}.ResetZero();
+                    {{weight.Name}}.AsSpan().Clear();
         """);
         }
 
-        if (moduleInfo.Type.GetTypeMembers().FirstOrDefault(static t => t is { Name: "Gradients" }) is { } gradientsType)
+        if (moduleInfo.Type.GetTypeMembers().FirstOrDefault(static t => t is { Name: "Gradients" }) is { } gradientsType2)
         {
-            if (gradientsType.GetMembers().Any(static m => m is IMethodSymbol { Name: "OnReset" }))
+            if (gradientsType2.GetMembers().Any(static m => m is IMethodSymbol { Name: "OnClear" }))
             {
                 sb.AppendLine("""
-                    OnReset();
+                    OnClear();
         """);
             }
         }

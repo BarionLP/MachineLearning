@@ -1,29 +1,25 @@
 namespace ML.Core.Evaluation.Cost;
 
-public interface ICostFunction<TArch>
-    where TArch : struct, ITensorLike<TArch>
+public interface ICostFunction<TShape, TTarget>
+    where TShape : struct, IShape<TShape>
+    where TTarget : allows ref struct
 {
-    public Weight TotalCost(TArch output, TArch expected);
-    public void DerivativeTo(TArch output, TArch expected, TArch destination);
-
-    public TArch Derivative(TArch output, TArch expected)
-    {
-        var result = TArch.OfSize(output);
-        DerivativeTo(output, expected, result);
-        NumericsDebug.AssertValidNumbers(result.AsSpan());
-        return result;
-    }
+    public Weight TotalCost(Arena arena, ReadOnlyTensor<Weight, TShape> output, TTarget expected);
+    public void DerivativeTo(ReadOnlyTensor<Weight, TShape> output, TTarget expected, Tensor<Weight, TShape> destination);
 }
 
-public interface ICostFunction : ICostFunction<Vector>
+public interface ICostFunction<TShape> : ICostFunction<TShape, ReadOnlyTensor<Weight, TShape>>
+    where TShape : struct, IShape<TShape>;
+
+public interface ICostFunction : ICostFunction<Shape1D>
 {
     internal Weight Cost(Weight output, Weight expected);
-    Weight ICostFunction<Vector>.TotalCost(Vector output, Vector expected)
+    Weight ICostFunction<Shape1D, ReadOnlyVector>.TotalCost(Arena arena, ReadOnlyVector output, ReadOnlyVector expected)
     {
-        NumericsDebug.AssertSameDimensions(output, expected);
+        NumericsDebug.RequireSameShape(output.Shape, expected.Shape);
         var totalCost = 0.0f;
 
-        foreach (var i in ..output.Count)
+        foreach (var i in ..output.Shape.Length)
         {
             totalCost += Cost(output[i], expected[i]);
         }
@@ -33,10 +29,10 @@ public interface ICostFunction : ICostFunction<Vector>
 
     internal Weight Derivative(Weight output, Weight expected);
 
-    void ICostFunction<Vector>.DerivativeTo(Vector output, Vector expected, Vector destination)
+    void ICostFunction<Shape1D, ReadOnlyVector>.DerivativeTo(ReadOnlyVector output, ReadOnlyVector expected, Vector destination)
     {
-        NumericsDebug.AssertSameDimensions(output, expected, destination);
-        for (int i = 0; i < destination.Count; i++)
+        NumericsDebug.RequireSameShape(output.Shape, expected.Shape, destination.Shape);
+        for (int i = 0; i < destination.Shape.Length; i++)
         {
             destination[i] = Derivative(output[i], expected[i]);
         }

@@ -4,26 +4,22 @@ using ML.Core.Modules;
 namespace ML.Runner.Samples.Mnist;
 
 [GeneratedModule]
-public sealed partial class MnistInput(int outputNodes) : IInputModule<double[], Vector, MnistInput.Snapshot, EmptyModuleData>
+public sealed partial class MnistInput(int outputNodes) : IInputModule<double[], Shape1D, EmptyModuleData, EmptyModuleData>
 {
     public static MnistInput Instance => field ??= new MnistInput(MnistImage.SIZE * MnistImage.SIZE);
 
     [Property] public int OutputNodes { get; } = outputNodes;
 
-    public Vector Forward(double[] input, Snapshot snapshot)
+    public ReadOnlyVector Forward(double[] input, EmptyModuleData snapshot)
     {
+        var output = snapshot.Arena.AllocateVector<Weight>(input.Length);
+        var outputSpan = output.AsSpan();
         foreach (var i in input.IndexRange)
         {
-            snapshot.Output[i] = (Weight)input[i];
+            outputSpan[i] = (Weight)input[i];
         }
-        return snapshot.Output;
+        return output;
     }
 
-    public Vector Backward(Vector outputGradient, Snapshot snapshot, EmptyModuleData gradients) => outputGradient;
-
-    public sealed class Snapshot(MnistInput module) : IModuleSnapshot
-    {
-        public Vector Output { get; } = Vector.Create(module.OutputNodes);
-        public void Dispose() { }
-    }
+    public ReadOnlyVector Backward(ReadOnlyVector outputGradient, EmptyModuleData snapshot, EmptyModuleData gradients) => outputGradient;
 }

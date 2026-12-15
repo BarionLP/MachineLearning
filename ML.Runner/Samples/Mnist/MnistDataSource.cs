@@ -6,7 +6,7 @@ using ML.Core.Data.Noise;
 
 namespace ML.Runner.Samples.Mnist;
 
-public sealed class MnistImageSource(IEnumerable<MnistImage> images) : ITrainingDataSource<TrainingEntry<double[], Vector, int>>
+public sealed class MnistImageSource(IEnumerable<MnistImage> images) : ITrainingDataSource<TrainingEntry<double[], int, int>>
 {
     public bool ShuffleOnReset { get; init; } = true;
     public Random Random { get; init; } = Random.Shared;
@@ -16,12 +16,12 @@ public sealed class MnistImageSource(IEnumerable<MnistImage> images) : ITraining
 
     private readonly MnistImage[] data = [.. images];
 
-    public IEnumerable<IEnumerable<TrainingEntry<double[], Vector, int>>> GetBatches()
+    public IEnumerable<IEnumerable<TrainingEntry<double[], int, int>>> GetBatches()
     {
         var batchSize = BatchSize;
         foreach (var i in ..BatchCount)
         {
-            yield return BatchHelper.Create(data, i * batchSize, batchSize).Select(d => new TrainingEntry<double[], Vector, int>(Noise.Apply(d.Image), Expected(d.Digit), d.Digit));
+            yield return BatchHelper.Create(data, i * batchSize, batchSize).Select(d => new TrainingEntry<double[], int, int>(Noise.Apply(d.Image), d.Digit, d.Digit));
         }
     }
 
@@ -32,21 +32,6 @@ public sealed class MnistImageSource(IEnumerable<MnistImage> images) : ITraining
             Random.Shuffle(data);
         }
     }
-
-    private static readonly FrozenDictionary<int, Vector> _map = new Dictionary<int, Vector>() {
-            { 0, Vector.Of([1, 0, 0, 0, 0, 0, 0, 0, 0, 0])},
-            { 1, Vector.Of([0, 1, 0, 0, 0, 0, 0, 0, 0, 0])},
-            { 2, Vector.Of([0, 0, 1, 0, 0, 0, 0, 0, 0, 0])},
-            { 3, Vector.Of([0, 0, 0, 1, 0, 0, 0, 0, 0, 0])},
-            { 4, Vector.Of([0, 0, 0, 0, 1, 0, 0, 0, 0, 0])},
-            { 5, Vector.Of([0, 0, 0, 0, 0, 1, 0, 0, 0, 0])},
-            { 6, Vector.Of([0, 0, 0, 0, 0, 0, 1, 0, 0, 0])},
-            { 7, Vector.Of([0, 0, 0, 0, 0, 0, 0, 1, 0, 0])},
-            { 8, Vector.Of([0, 0, 0, 0, 0, 0, 0, 0, 1, 0])},
-            { 9, Vector.Of([0, 0, 0, 0, 0, 0, 0, 0, 0, 1])},
-        }.ToFrozenDictionary();
-
-    private Vector Expected(int output) => _map[output];
 }
 
 public sealed class MnistDataSet

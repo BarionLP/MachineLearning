@@ -4,36 +4,41 @@ public interface IModule
 {
     public ulong ParameterCount { get; }
 
-    public IModuleSnapshot CreateSnapshot();
-    public IModuleGradients CreateGradients();
+    public IModuleSnapshot CreateSnapshot(Arena arena);
+    public IModuleGradients CreateGradients(Arena arena);
 }
 
-public interface IModule<TArch> : IModule
+public interface IModule<TShape> : IModule
+    where TShape : struct, IShape<TShape>
 {
-    public TArch Backward(TArch outputGradient, IModuleSnapshot snapshot, IModuleGradients gradients);
+    public ReadOnlyTensor<Weight, TShape> Backward(ReadOnlyTensor<Weight, TShape> outputGradient, IModuleSnapshot snapshot, IModuleGradients gradients);
 }
 
-public interface IModule<TArch, TSnapshot, TGradients> : IModule<TArch>
+public interface IModule<TShape, TSnapshot, TGradients> : IModule<TShape>
+    where TShape : struct, IShape<TShape>
     where TSnapshot : IModuleSnapshot
     where TGradients : IModuleGradients
 {
-    public TArch Backward(TArch outputGradient, TSnapshot snapshot, TGradients gradients);
-    TArch IModule<TArch>.Backward(TArch outputGradient, IModuleSnapshot snapshot, IModuleGradients gradients)
+    public ReadOnlyTensor<Weight, TShape> Backward(ReadOnlyTensor<Weight, TShape> outputGradient, TSnapshot snapshot, TGradients gradients);
+    ReadOnlyTensor<Weight, TShape> IModule<TShape>.Backward(ReadOnlyTensor<Weight, TShape> outputGradient, IModuleSnapshot snapshot, IModuleGradients gradients)
         => Backward(outputGradient, ThrowIf.Not<TSnapshot>(snapshot), ThrowIf.Not<TGradients>(gradients));
 
-    public new TSnapshot CreateSnapshot();
-    public new TGradients CreateGradients();
+    public new TSnapshot CreateSnapshot(Arena arena);
+    public new TGradients CreateGradients(Arena arena);
 
-    IModuleSnapshot IModule.CreateSnapshot() => CreateSnapshot();
-    IModuleGradients IModule.CreateGradients() => CreateGradients();
+    IModuleSnapshot IModule.CreateSnapshot(Arena arena) => CreateSnapshot(arena);
+    IModuleGradients IModule.CreateGradients(Arena arena) => CreateGradients(arena);
 }
 
-public interface IModuleSnapshot : IDisposable;
+public interface IModuleSnapshot : IDisposable
+{
+    public Arena Arena { get; }
+}
 
 public interface IModuleGradients
 {
     public void Add(IModuleGradients other);
-    public void Reset();
+    public void Clear();
 }
 
 public interface IModuleGradients<TSelf> : IModuleGradients where TSelf : IModuleGradients
@@ -42,39 +47,22 @@ public interface IModuleGradients<TSelf> : IModuleGradients where TSelf : IModul
     void IModuleGradients.Add(IModuleGradients other) => Add(ThrowIf.Not<TSelf>(other));
 }
 
-public sealed class EmptyModuleData() : IModuleGradients<EmptyModuleData>, IModuleSnapshot
+public sealed class EmptyModuleData(Arena arena) : IModuleGradients<EmptyModuleData>, IModuleSnapshot
 {
-    public static EmptyModuleData Instance => field ??= new();
-    public EmptyModuleData(object? _) : this() { }
+    public Arena Arena { get; } = arena;
 
     public void Add(EmptyModuleData other) { }
-    public void Reset() { }
+    public void Clear() { }
     public void Dispose() { }
 }
 
-public sealed class SimpleModuleSnapshot() : IModuleSnapshot
+#pragma warning disable CS9113 // Parameter is unread.
+public sealed class SimpleModuleSnapshot(Arena arena, IModule _) : IModuleSnapshot
+#pragma warning restore CS9113 // Parameter is unread.
 {
-    public Vector Input
-    {
-        get;
-        set
-        {
-            field = value;
-            outputHandle.SetSize(field);
-            inputGradientHandle.SetSize(field);
-        }
-    }
-    public Vector Output => outputHandle;
-    public Vector InputGradient => inputGradientHandle;
+    public Arena Arena { get; } = arena;
 
-    private readonly Dynamic<Vector> outputHandle = new();
-    private readonly Dynamic<Vector> inputGradientHandle = new();
+    public ReadOnlyVector Input { get; set; }
 
-    internal SimpleModuleSnapshot(IModule _) : this() { }
-
-    public void Dispose()
-    {
-        outputHandle.Dispose();
-        inputGradientHandle.Dispose();
-    }
+    public void Dispose() { }
 }

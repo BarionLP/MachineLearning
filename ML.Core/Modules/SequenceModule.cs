@@ -1,20 +1,19 @@
-using System.Runtime.InteropServices;
-using Ametrin.Serializer;
 using ML.Core.Modules.Initialization;
 
 namespace ML.Core.Modules;
 
-public sealed class SequenceModule<TArch> : IHiddenModule<TArch, SequenceModule<TArch>.Snapshot, SequenceModule<TArch>.Gradients>
+public sealed class SequenceModule<TShape> : IHiddenModule<TShape, SequenceModule<TShape>.Snapshot, SequenceModule<TShape>.Gradients>
+    where TShape : struct, IShape<TShape>
 {
-    public required ImmutableArray<IHiddenModule<TArch>> Inner { get; init; }
+    public required ImmutableArray<IHiddenModule<TShape>> Inner { get; init; }
 
-    public TArch Forward(TArch input, Snapshot snapshot)
+    public ReadOnlyTensor<Weight, TShape> Forward(ReadOnlyTensor<Weight, TShape> input, Snapshot snapshot)
     {
         Debug.Assert(Inner.Length == snapshot.Inner.Length);
         return Inner.Zip(snapshot.Inner).Aggregate(input, static (input, m) => m.First.Forward(input, m.Second));
     }
 
-    public TArch Backward(TArch outputGradient, Snapshot snapshot, Gradients gradients)
+    public ReadOnlyTensor<Weight, TShape> Backward(ReadOnlyTensor<Weight, TShape> outputGradient, Snapshot snapshot, Gradients gradients)
     {
         Debug.Assert(Inner.Length == snapshot.Inner.Length);
         Debug.Assert(Inner.Length == gradients.Inner.Length);
@@ -28,12 +27,13 @@ public sealed class SequenceModule<TArch> : IHiddenModule<TArch, SequenceModule<
     }
 
     public ulong ParameterCount => Inner.Sum(static m => m.ParameterCount);
-    public Snapshot CreateSnapshot() => new(this);
-    public Gradients CreateGradients() => new(this);
+    public Snapshot CreateSnapshot(Arena arena) => new(arena, this);
+    public Gradients CreateGradients(Arena arena) => new(arena, this);
 
-    public sealed class Snapshot(SequenceModule<TArch> module) : IModuleSnapshot
+    public sealed class Snapshot(Arena arena, SequenceModule<TShape> module) : IModuleSnapshot
     {
-        public ImmutableArray<IModuleSnapshot> Inner { get; } = [.. module.Inner.Select(static m => m.CreateSnapshot())];
+        public Arena Arena { get; } = arena;
+        public ImmutableArray<IModuleSnapshot> Inner { get; } = [.. module.Inner.Select(m => m.CreateSnapshot(arena))];
 
         public void Dispose()
         {
@@ -41,9 +41,9 @@ public sealed class SequenceModule<TArch> : IHiddenModule<TArch, SequenceModule<
         }
     }
 
-    public sealed class Gradients(SequenceModule<TArch> module) : IModuleGradients<Gradients>
+    public sealed class Gradients(Arena arena, SequenceModule<TShape> module) : IModuleGradients<Gradients>
     {
-        public ImmutableArray<IModuleGradients> Inner { get; } = [.. module.Inner.Select(static m => m.CreateGradients())];
+        public ImmutableArray<IModuleGradients> Inner { get; } = [.. module.Inner.Select(m => m.CreateGradients(arena))];
 
         public void Add(Gradients other)
         {
@@ -54,20 +54,20 @@ public sealed class SequenceModule<TArch> : IHiddenModule<TArch, SequenceModule<
             }
         }
 
-        public void Reset()
+        public void Clear()
         {
-            Inner.ForEach(static m => m.Reset());
+            Inner.ForEach(static m => m.Clear());
         }
     }
 
     static SequenceModule()
     {
-        Training.AdamOptimizer.Registry.Register<SequenceModule<TArch>>(static (o, module) => new Adam(o, module));
+        Training.AdamOptimizer.Registry.Register<SequenceModule<TShape>>(static (arena, o, module) => new Adam(arena, o, module));
     }
 
-    public sealed class Adam(Training.AdamOptimizer optimizer, SequenceModule<TArch> module) : Training.IModuleOptimizer<Gradients>
+    public sealed class Adam(Arena arena, Training.AdamOptimizer optimizer, SequenceModule<TShape> module) : Training.IModuleOptimizer<Gradients>
     {
-        public ImmutableArray<Training.IModuleOptimizer> SubOptimizers { get; } = [.. module.Inner.Select(optimizer.CreateModuleOptimizer)];
+        public ImmutableArray<Training.IModuleOptimizer> SubOptimizers { get; } = [.. module.Inner.Select(module => optimizer.CreateModuleOptimizer(arena, module))];
         public Training.AdamOptimizer Optimizer { get; } = optimizer;
 
         public void Apply(Gradients gradients)
@@ -82,22 +82,22 @@ public sealed class SequenceModule<TArch> : IHiddenModule<TArch, SequenceModule<
         }
     }
 
-    public sealed class SharedInitializer : IModuleInitializer<SequenceModule<TArch>>
+    public sealed class SharedInitializer : IModuleInitializer<SequenceModule<TShape>>
     {
         public IModuleInitializer Inner { get; init; } = EmptyModuleInitializer.Instance;
 
-        public SequenceModule<TArch> Init(SequenceModule<TArch> module)
+        public SequenceModule<TShape> Init(SequenceModule<TShape> module)
         {
             module.Inner.ForEach(m => Inner.Init(m));
             return module;
         }
     }
 
-    public sealed class Initializer : IModuleInitializer<SequenceModule<TArch>>
+    public sealed class Initializer : IModuleInitializer<SequenceModule<TShape>>
     {
         public required ImmutableArray<IModuleInitializer> Inner { get; init; }
 
-        public SequenceModule<TArch> Init(SequenceModule<TArch> module)
+        public SequenceModule<TShape> Init(SequenceModule<TShape> module)
         {
             module.Inner.Zip(Inner).ForEach(static p => p.Second.Init(p.First));
             return module;
@@ -105,16 +105,16 @@ public sealed class SequenceModule<TArch> : IHiddenModule<TArch, SequenceModule<
     }
 }
 
-public sealed class SequenceModuleConverter<TArch> : ISerializationConverter<SequenceModule<TArch>>
-{
-    public static Result<SequenceModule<TArch>, DeserializationError> TryReadValue(IAmetrinReader reader)
-    {
-        var modules = reader.TryReadArrayValue(AmetrinSerializer.TryReadDynamic<IHiddenModule<TArch>>);
-        return modules.Map(static modules => new SequenceModule<TArch> { Inner = ImmutableCollectionsMarshal.AsImmutableArray(modules) });
-    }
+// public sealed class SequenceModuleConverter<TArch> : ISerializationConverter<SequenceModule<TArch>>
+// {
+//     public static Result<SequenceModule<TArch>, DeserializationError> TryReadValue(IAmetrinReader reader)
+//     {
+//         var modules = reader.TryReadArrayValue(AmetrinSerializer.TryDeserialize<IHiddenModule<TArch>>);
+//         return modules.Map(static modules => new SequenceModule<TArch> { Inner = ImmutableCollectionsMarshal.AsImmutableArray(modules) });
+//     }
 
-    public static void WriteValue(IAmetrinWriter writer, SequenceModule<TArch> value)
-    {
-        writer.WriteArrayValue(value.Inner.AsSpan(), AmetrinSerializer.WriteDynamic);
-    }
-}
+//     public static void WriteValue(IAmetrinWriter writer, SequenceModule<TArch> value)
+//     {
+//         writer.WriteArrayValue(value.Inner.AsSpan(), AmetrinSerializer.WriteDynamic);
+//     }
+// }
