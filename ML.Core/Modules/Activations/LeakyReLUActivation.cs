@@ -13,14 +13,14 @@ public sealed partial class LeakyReLUActivation(Weight alpha = 0.01f) : IActivat
     public ReadOnlyVector Forward(ReadOnlyVector input, SimpleModuleSnapshot snapshot)
     {
         snapshot.Input = input;
-        var output = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
+        var output = snapshot.Arena.AllocateTensorOfShape(snapshot.Input, clear: false);
         SpanOperations.MapTo(new LeakyReLUOp<Weight>(Alpha), input.AsSpan(), output.AsSpan());
         return output;
     }
 
     public ReadOnlyVector Backward(ReadOnlyVector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
     {
-        var inputGradient = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
+        var inputGradient = snapshot.Arena.AllocateTensorOfShape(snapshot.Input, clear: false);
         SpanOperations.MapTo(new LeakyReLUGradientOp<Weight>(Alpha), snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
         return inputGradient;
     }

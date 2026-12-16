@@ -59,20 +59,20 @@ public sealed class AdamOptimizer : Optimizer
     public readonly struct AdamWeightReductionOperation(AdamOptimizer context) : ITernaryOperator<Weight>
     {
         private readonly Weight learningRate = context.LearningRate;
-        private readonly Weight firstMomentCorrection = context.CurrentFirstCorrection;
-        private readonly Weight secondMomentCorrection = context.CurrentSecondCorrection;
+        private readonly Weight invFirstMomentCorrection = 1 / context.CurrentFirstCorrection;
+        private readonly Weight invSecondMomentCorrection = 1 / context.CurrentSecondCorrection;
         private readonly Weight epsilon = context.Epsilon;
 
         public Weight Invoke(Weight currentWeight, Weight firstMoment, Weight secondMoment)
         {
-            var mHat = firstMoment / firstMomentCorrection;
-            var vHat = secondMoment / secondMomentCorrection;
+            var mHat = firstMoment * invFirstMomentCorrection;
+            var vHat = secondMoment * invSecondMomentCorrection;
             return currentWeight - (learningRate * mHat / (Weight.Sqrt(vHat) + epsilon));
         }
         public Vector<Weight> Invoke(Vector<Weight> currentWeight, Vector<Weight> firstMoment, Vector<Weight> secondMoment)
         {
-            var mHat = firstMoment / firstMomentCorrection;
-            var vHat = secondMoment / secondMomentCorrection;
+            var mHat = firstMoment * invFirstMomentCorrection;
+            var vHat = secondMoment * invSecondMomentCorrection;
             return currentWeight - (learningRate * mHat / (SimdHelper.SquareRoot(vHat) + SimdHelper.Create(epsilon)));
         }
     }
