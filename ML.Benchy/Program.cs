@@ -1,30 +1,21 @@
-﻿using System.Buffers;
-using Ametrin.Numerics;
+﻿using Ametrin.Numerics;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Diagnosers;
 using BenchmarkDotNet.Running;
-using ML.Core.Training;
+using Shape2D = Ametrin.Numerics.Shape<Ametrin.Numerics.Shape1D>;
 using Weight = float;
-
-var b = new NodeGraphBenchmarks();
-b.Setup();
-
-Console.WriteLine(b.Module());
-Console.WriteLine(b.Node());
-
-// BenchmarkRunner.Run<NodeGraphBenchmarks>();
-
-Console.WriteLine(System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
-Console.WriteLine(Environment.Version);
 
 BenchmarkRunner.Run<Benchmarks>();
 
 [MemoryDiagnoser(false)]
 public class Benchmarks
 {
-    public Vector a = Vector.Create(1024*4);
-    public Vector b = Vector.Create(1024*4);
+    public static Arena arena = new();
 
-    [Benchmark]
-    public void Add() => a.AddToSelf(b);
+    public Tensor<Weight, Shape2D> a = arena.AllocateMatrix<float>(1024, 512);
+    public Tensor<Weight, Shape2D> b = arena.AllocateMatrix<float>(512, 1024);
+    public Tensor<Weight, Shape2D> result = arena.AllocateMatrix<float>(1024, 1024);
+
+    [Benchmark(Baseline = true)]
+    public void Multiply() => a.MatrixMultiply(b, result);
 }
