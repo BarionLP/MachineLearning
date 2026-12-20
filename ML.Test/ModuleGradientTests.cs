@@ -1,0 +1,76 @@
+using ML.Core.Modules;
+using ML.Core.Modules.Activations;
+
+namespace ML.Test;
+
+public sealed class ModuleGradientTests
+{
+    [Test]
+    public async Task LinearMatrix()
+    {
+        using var arena = new Arena();
+        var random = new Random(42);
+
+        var module = new LinearMatrixModule(arena, inputColumnCount: 5, outputColumnCount: 11);
+        module.Weights.Uniform(-1, 1, random);
+        module.Biases.Uniform(-1, 1, random);
+
+        var input = arena.AllocateMatrix<Weight>(7, 5);
+        input.Uniform(-1, 1, random);
+
+        await GradientChecker.AssertGradients(module, input, random);
+    }
+
+    [Test]
+    public async Task LeakyReLU()
+    {
+        using var arena = new Arena();
+        var random = new Random(42);
+
+        var input = arena.AllocateMatrix<Weight>(7, 5);
+        input.Uniform(-1, 1, random);
+        foreach (ref var value in input.AsSpan())
+        {
+            value += Weight.CopySign(0.1f, value); // keep away from the kink at 0
+        }
+
+        await GradientChecker.AssertGradients(new LeakyReLUActivation(0.2f), input, random);
+    }
+
+    [Test]
+    public async Task RMSNorm()
+    {
+        using var arena = new Arena();
+        var random = new Random(42);
+
+        var module = new RMSNormModule(arena, columnCount: 13); // covers the SIMD and the scalar path
+        module.Gain.Uniform(0.5f, 1.5f, random);
+
+        var input = arena.AllocateMatrix<Weight>(7, 13);
+        input.Uniform(-1, 1, random);
+
+        await GradientChecker.AssertGradients(module, input, random);
+    }
+
+    [Test]
+    public async Task Sequence()
+    {
+        using var arena = new Arena();
+        var random = new Random(42);
+
+        var first = new LinearMatrixModule(arena, inputColumnCount: 5, outputColumnCount: 9);
+        var norm = new RMSNormModule(arena, columnCount: 9);
+        var last = new LinearMatrixModule(arena, inputColumnCount: 9, outputColumnCount: 3);
+        foreach (var linear in new[] { first, last })
+        {
+            linear.Weights.Uniform(-1, 1, random);
+            linear.Biases.Uniform(-1, 1, random);
+        }
+        norm.Gain.Uniform(0.5f, 1.5f, random);
+
+        var input = arena.AllocateMatrix<Weight>(7, 5);
+        input.Uniform(-1, 1, random);
+
+        await GradientChecker.AssertGradients(new SequenceModule<Shape2D> { Inner = [first, norm, last] }, input, random);
+    }
+}
