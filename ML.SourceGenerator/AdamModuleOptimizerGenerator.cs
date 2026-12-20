@@ -63,8 +63,8 @@ internal sealed class AdamModuleOptimizerGenerator : IIncrementalGenerator
         {
             sb.AppendLine($$"""
 
-            public {{weight.Type}} FirstMoment{{weight.Name}} { get; } = arena.AllocateTensorOfShape(module.{{weight.Name}}.AsReadOnly());
-            public {{weight.Type}} SecondMoment{{weight.Name}} { get; } = arena.AllocateTensorOfShape(module.{{weight.Name}}.AsReadOnly());
+            public {{weight.Type}} FirstMoment{{weight.Name}} { get; } = arena.AllocateTensorLike(module.{{weight.Name}}.AsReadOnly());
+            public {{weight.Type}} SecondMoment{{weight.Name}} { get; } = arena.AllocateTensorLike(module.{{weight.Name}}.AsReadOnly());
         """);
         }
 

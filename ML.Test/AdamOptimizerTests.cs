@@ -44,4 +44,16 @@ public sealed class AdamOptimizerTests
             return max;
         }
     }
+
+    // generic modules can't register their optimizer from a module initializer and have to do it themselves
+    [Test]
+    public async Task CreatesOptimizerForGenericModules()
+    {
+        using var arena = new Arena();
+        var module = new ResidualModule<Shape2D>(new SequenceModule<Shape2D> { Inner = [new LinearMatrixModule(arena, inputColumnCount: 3, outputColumnCount: 3)] });
+
+        var optimizer = new AdamOptimizer { LearningRate = 0.01f };
+
+        await Assert.That(() => optimizer.CreateModuleOptimizer(arena, module)).ThrowsNothing();
+    }
 }

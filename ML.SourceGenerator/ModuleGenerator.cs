@@ -203,7 +203,7 @@ public sealed class ModuleGenerator : IIncrementalGenerator
         foreach (var weight in moduleInfo.Weights)
         {
             sb.AppendLine($$"""
-                public {{weight.Type}} {{weight.Name}} { get; } = arena.AllocateTensorOfShape(module.{{weight.Name}}.AsReadOnly());
+                public {{weight.Type}} {{weight.Name}} { get; } = arena.AllocateTensorLike(module.{{weight.Name}}.AsReadOnly());
         """);
         }
 

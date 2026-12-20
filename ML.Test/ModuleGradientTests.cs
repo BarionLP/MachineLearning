@@ -73,4 +73,22 @@ public sealed class ModuleGradientTests
 
         await GradientChecker.AssertGradients(new SequenceModule<Shape2D> { Inner = [first, norm, last] }, input, random);
     }
+
+    [Test]
+    public async Task Residual()
+    {
+        using var arena = new Arena();
+        var random = new Random(42);
+
+        var norm = new RMSNormModule(arena, columnCount: 9);
+        var linear = new LinearMatrixModule(arena, inputColumnCount: 9, outputColumnCount: 9);
+        norm.Gain.Uniform(0.5f, 1.5f, random);
+        linear.Weights.Uniform(-1, 1, random);
+        linear.Biases.Uniform(-1, 1, random);
+
+        var input = arena.AllocateMatrix<Weight>(7, 9);
+        input.Uniform(-1, 1, random);
+
+        await GradientChecker.AssertGradients(new ResidualModule<Shape2D>(new SequenceModule<Shape2D> { Inner = [norm, linear] }), input, random);
+    }
 }
