@@ -70,20 +70,20 @@ public static class LinearModule
         private readonly Weight gain = InitializationHelper.GetKaimingGain(activation);
         public LinearVectorModule Init(LinearVectorModule module)
         {
-            Init(module.Weights, module.Biases);
+            Init(module.Weights, module.Biases, fanInAxis: 1); // output x input
             return module;
         }
 
         public LinearMatrixModule Init(LinearMatrixModule module)
         {
-            Init(module.Weights, module.Biases);
+            Init(module.Weights, module.Biases, fanInAxis: 0); // input x output
             return module;
         }
 
-        public void Init(Matrix weights, Vector biases)
+        public void Init(Matrix weights, Vector biases, int fanInAxis)
         {
             // Debug.Assert(module.Activation is not SoftMaxActivation);
-            weights.KaimingNormal(gain, Random);
+            weights.KaimingNormal(fanInAxis, gain, Random);
             biases.Normal(0, 0.1f, Random);
         }
 

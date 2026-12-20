@@ -14,7 +14,7 @@ public sealed partial class RMSNormModule(Vector gain) : IHiddenModule<Shape2D>
     {
     }
 
-    // foreach row x
+    // foreach row x in input
     // rms = sqrt(sum(x²)/len(x) + epsilon)
     // x_hat = x / rms
     // out_x = gain * x_hat
