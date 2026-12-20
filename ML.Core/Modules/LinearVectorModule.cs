@@ -42,7 +42,7 @@ public sealed partial class LinearVectorModule : IHiddenModule<Shape1D>
     {
         gradients.Biases.Add(outputGradient, gradients.Biases);
 
-        var inputGradient = context.Arena.AllocateTensorOfShape(context.Input);
+        var inputGradient = context.Arena.AllocateTensorLike(context.Input);
         VectorExtensions.MultiplyToMatrixAdd(outputGradient, context.Input, gradients.Weights);
         Weights.VectorMultiplyTransposed(outputGradient, inputGradient);
         NumericsDebug.AssertValidNumbers(inputGradient);

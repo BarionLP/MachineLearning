@@ -80,8 +80,8 @@ public sealed partial class IndexEmbeddingModule(Matrix embeddingMatrix) : IInpu
         public IndexEmbeddingModule Module { get; } = module;
         public AdamOptimizer Optimizer { get; } = optimizer;
 
-        public Matrix FirstMomentEmbeddingMatrix { get; } = arena.AllocateTensorOfShape(module.EmbeddingMatrix.AsReadOnly());
-        public Matrix SecondMomentEmbeddingMatrix { get; } = arena.AllocateTensorOfShape(module.EmbeddingMatrix.AsReadOnly());
+        public Matrix FirstMomentEmbeddingMatrix { get; } = arena.AllocateTensorLike(module.EmbeddingMatrix.AsReadOnly());
+        public Matrix SecondMomentEmbeddingMatrix { get; } = arena.AllocateTensorLike(module.EmbeddingMatrix.AsReadOnly());
 
         public void Apply(Gradients gradients)
         {

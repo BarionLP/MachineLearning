@@ -32,7 +32,7 @@ public static class GradientChecker
         using var snapshot = module.CreateSnapshot(passArena);
         var gradients = module.CreateGradients(arena);
 
-        var outputGradient = arena.AllocateTensorOfShape(module.Forward(input, snapshot));
+        var outputGradient = arena.AllocateTensorLike(module.Forward(input, snapshot));
         outputGradient.Uniform(-1, 1, random);
 
         Weight[] inputGradient = [];

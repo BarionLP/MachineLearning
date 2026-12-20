@@ -27,7 +27,7 @@ public sealed partial class RMSNormModule(Vector gain) : IHiddenModule<Shape2D>
     public ReadOnlyMatrix Forward(ReadOnlyMatrix input, Snapshot context)
     {
         var invRms = context.Arena.AllocateVector<Weight>(input.Shape.RowCount, clear: false);
-        var output = context.Arena.AllocateTensorOfShape(input, clear: false);
+        var output = context.Arena.AllocateTensorLike(input, clear: false);
         foreach (var i in ..input.Shape.RowCount)
         {
             ForwardRow(input[i], ref invRms[i], output[i]);
@@ -40,7 +40,7 @@ public sealed partial class RMSNormModule(Vector gain) : IHiddenModule<Shape2D>
 
     public ReadOnlyMatrix Backward(ReadOnlyMatrix outputGradient, Snapshot context, Gradients gradients)
     {
-        var inputGradient = context.Arena.AllocateTensorOfShape(context.Input, clear: false);
+        var inputGradient = context.Arena.AllocateTensorLike(context.Input, clear: false);
         foreach (var i in ..outputGradient.Shape.RowCount)
         {
             var invRms = context.InvRMS[i];

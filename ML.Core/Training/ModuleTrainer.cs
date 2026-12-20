@@ -142,7 +142,7 @@ public sealed class EmbeddedModuleTrainer<TIn, TShape, TTarget, TOut>
 
         var (output, condfidence, outputWeights) = Module.Forward(entry.InputValue, snapshot);
 
-        var outputGradient = snapshot.Arena.AllocateTensorOfShape(outputWeights);
+        var outputGradient = snapshot.Arena.AllocateTensorLike(outputWeights);
         CostFunction.DerivativeTo(outputWeights, entry.CostTarget, outputGradient);
 
         var inputGradient = Module.Backward(outputGradient, snapshot, gradients);

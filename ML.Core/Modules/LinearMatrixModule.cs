@@ -38,7 +38,7 @@ public sealed partial class LinearMatrixModule(Matrix weights, Vector biases) : 
             gradients.Biases.Add(outputGradient[rowIndex], gradients.Biases);
         }
 
-        var inputGradient = context.Arena.AllocateTensorOfShape(context.Input);
+        var inputGradient = context.Arena.AllocateTensorLike(context.Input);
         context.Input.TransposeLeftMatrixMultiplyAdd(outputGradient, gradients.Weights);
         outputGradient.TransposeRightMatrixMultiply(Weights, inputGradient);
         return inputGradient;

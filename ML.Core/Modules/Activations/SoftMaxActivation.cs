@@ -8,7 +8,7 @@ public sealed partial class SoftMaxActivation : IActivationModule<Shape1D, SoftM
     public static SoftMaxActivation Instance => field ??= new();
     public ReadOnlyVector Forward(ReadOnlyVector input, Context context)
     {
-        var output = context.Arena.AllocateTensorOfShape(input);
+        var output = context.Arena.AllocateTensorLike(input);
         input.SoftMax(output);
         context.Output = output;
         return context.Output;
@@ -17,7 +17,7 @@ public sealed partial class SoftMaxActivation : IActivationModule<Shape1D, SoftM
     public ReadOnlyVector Backward(ReadOnlyVector outputGradient, Context context, EmptyModuleData gradients)
     {
         var dot = context.Output.Dot(outputGradient);
-        var inputGradient = context.Arena.AllocateTensorOfShape(outputGradient);
+        var inputGradient = context.Arena.AllocateTensorLike(outputGradient);
         outputGradient.Subtract(dot, inputGradient);
         inputGradient.Multiply(context.Output, inputGradient);
         NumericsDebug.AssertValidNumbers(inputGradient);

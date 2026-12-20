@@ -16,7 +16,7 @@ public sealed class CrossEntropyCostFromLogits : ICostFunction<Shape1D>, ICostFu
     {
         NumericsDebug.RequireSameShape(logits.Shape, expected.Shape);
 
-        var probabilities = arena.AllocateTensorOfShape(logits);
+        var probabilities = arena.AllocateTensorLike(logits);
 
         logits.SoftMax(probabilities);
 
@@ -55,7 +55,7 @@ public sealed class CrossEntropyCostFromLogits : ICostFunction<Shape1D>, ICostFu
 
     public float TotalCost(Arena arena, ReadOnlyVector output, int expected)
     {
-        var probabilities = arena.AllocateTensorOfShape(output);
+        var probabilities = arena.AllocateTensorLike(output);
         output.SoftMax(probabilities);
         return -Weight.Log(Weight.Max(probabilities[expected], CrossEntropyCostFromProbabilities.EPSILON));
     }

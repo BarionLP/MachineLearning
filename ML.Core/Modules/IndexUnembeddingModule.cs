@@ -48,7 +48,7 @@ public sealed partial class IndexUnembeddingModule(Matrix unembeddingMatrix, boo
         Debug.Assert(outputGradient.Shape.ColumnCount == TokenCount);
         Debug.Assert(OutputLogits);
 
-        var inputGradient = context.Arena.AllocateTensorOfShape(context.Input);
+        var inputGradient = context.Arena.AllocateTensorLike(context.Input);
         foreach (var i in ..context.Input.Shape.RowCount)
         {
             VectorExtensions.MultiplyToMatrixAdd(outputGradient[i], context.Input[i], gradients.UnembeddingMatrix);
