@@ -10,7 +10,7 @@ public sealed class RMSNormModuleTests
         using var arena = new Arena();
         var random = new Random(42);
 
-        var module = new RMSNormModule(arena, columnCount: 13); // covers the SIMD and the scalar path
+        var module = new RMSNormModule(arena, columnCount: 13); // not a multiple of the vector size
         module.Gain.AsSpan().Fill(1);
 
         var input = arena.AllocateMatrix<Weight>(3, 13);

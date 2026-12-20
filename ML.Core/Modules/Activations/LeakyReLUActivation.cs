@@ -30,17 +30,15 @@ public sealed partial class LeakyReLUActivation(Weight alpha = 0.01f) : IActivat
     
 
     private readonly ref struct LeakyReLUOp<T>(T alpha) : IUnaryOperator<T>
-        where T : unmanaged, INumberBase<T>, IComparisonOperators<T, T, bool>
+        where T : unmanaged
     {
-        public T Invoke(T input) => input > T.Zero ? input : alpha * input;
         public Vector<T> Invoke(Vector<T> input)
             => SimdHelper.ConditionalSelect(SimdHelper.GreaterThan(input, Vector<T>.Zero), input, input * alpha);
     }
 
     private readonly ref struct LeakyReLUGradientOp<T>(T alpha) : IBinaryOperator<T>
-        where T : unmanaged, INumberBase<T>, IComparisonOperators<T, T, bool>
+        where T : unmanaged
     {
-        public T Invoke(T input, T gradient) => input > T.Zero ? gradient : gradient * alpha;
         public Vector<T> Invoke(Vector<T> input, Vector<T> gradient)
             => SimdHelper.ConditionalSelect(SimdHelper.GreaterThan(input, Vector<T>.Zero), gradient, gradient * alpha);
     }

@@ -30,36 +30,17 @@ public sealed partial class GeLUActivation : IActivationModule<Shape1D, SimpleMo
     private const Weight Alpha = (Weight)0.044715;
     private readonly ref struct GeLUOp : IUnaryOperator<Weight>
     {
-        public Weight Invoke(Weight input)
-        {
-            var input3 = input * input * input;
-            var inner = Coeff * (input + Alpha * input3);
-            return (Weight)0.5 * input * (1 + Weight.Tanh(inner));
-        }
-
         public Vector<Weight> Invoke(Vector<Weight> input)
         {
             var input3 = input * input * input;
             var inner = Coeff * (input + Alpha * input3);
-            return (Weight)0.5 * input * (SimdHelper.Create<Weight>(1) + new TanhOperator().Invoke(inner));
+            return (Weight)0.5 * input * (1 + new TanhOperator().Invoke(inner));
         }
     }
 
     private readonly ref struct GeLUGradientOp : IBinaryOperator<Weight>
     {
         private const Weight Alpha3 = (Weight)0.134145; // 3 * Alpha
-
-        public Weight Invoke(Weight input, Weight gradient)
-        {
-            var input2 = input * input;
-            var input3 = input2 * input;
-
-            var inner = Coeff * (input + Alpha * input3);
-            var t = Weight.Tanh(inner);
-            var sech2 = 1 - t * t;
-            var dGeLU = (Weight)0.5 * (1 + t) + (Weight)0.5 * input * sech2 * Coeff * (1 + Alpha3 * input2);
-            return dGeLU * gradient;
-        }
 
         public Vector<Weight> Invoke(Vector<Weight> input, Vector<Weight> gradient)
         {
@@ -68,8 +49,8 @@ public sealed partial class GeLUActivation : IActivationModule<Shape1D, SimpleMo
 
             var inner = Coeff * (input + Alpha * input3);
             var t = new TanhOperator().Invoke(inner);
-            var sech2 = Vector<Weight>.One - t * t;
-            var dGeLU = (Weight)0.5 * (Vector<Weight>.One + t) + (Weight)0.5 * input * sech2 * Coeff * (Vector<Weight>.One + Alpha3 * input2);
+            var sech2 = 1 - t * t;
+            var dGeLU = (Weight)0.5 * (1 + t) + (Weight)0.5 * input * sech2 * Coeff * (1 + Alpha3 * input2);
             return dGeLU * gradient;
         }
     }

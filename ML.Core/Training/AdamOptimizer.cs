@@ -43,17 +43,6 @@ public sealed class AdamOptimizer : Optimizer
         private readonly Weight invFirstMomentCorrection = 1 / context.CurrentFirstCorrection;
         private readonly Weight invSecondMomentCorrection = 1 / context.CurrentSecondCorrection;
 
-        public (Weight, Weight, Weight) Invoke(Weight currentWeight, Weight gradient, Weight currentFirstMoment, Weight currentSecondMoment)
-        {
-            var firstMoment = context.FirstDecayRate * currentFirstMoment + (1 - context.FirstDecayRate) * gradient;
-            var secondMoment = context.SecondDecayRate * currentSecondMoment + (1 - context.SecondDecayRate) * gradient * gradient;
-
-            var mHat = firstMoment * invFirstMomentCorrection;
-            var vHat = secondMoment * invSecondMomentCorrection;
-            var weight = currentWeight - (context.LearningRate * mHat / (Weight.Sqrt(vHat) + context.Epsilon));
-            return (weight, firstMoment, secondMoment);
-        }
-
         public (Vector<Weight>, Vector<Weight>, Vector<Weight>) Invoke(Vector<Weight> currentWeight, Vector<Weight> gradient, Vector<Weight> currentFirstMoment, Vector<Weight> currentSecondMoment)
         {
             var firstMoment = context.FirstDecayRate * currentFirstMoment + (1 - context.FirstDecayRate) * gradient;
@@ -61,7 +50,7 @@ public sealed class AdamOptimizer : Optimizer
 
             var mHat = firstMoment * invFirstMomentCorrection;
             var vHat = secondMoment * invSecondMomentCorrection;
-            var weight = currentWeight - (context.LearningRate * mHat / (SimdHelper.SquareRoot(vHat) + SimdHelper.Create(context.Epsilon)));
+            var weight = currentWeight - (context.LearningRate * mHat / (SimdHelper.SquareRoot(vHat) + context.Epsilon));
             return (weight, firstMoment, secondMoment);
         }
     }

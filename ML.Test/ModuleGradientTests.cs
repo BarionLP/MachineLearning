@@ -43,7 +43,7 @@ public sealed class ModuleGradientTests
         using var arena = new Arena();
         var random = new Random(42);
 
-        var module = new RMSNormModule(arena, columnCount: 13); // covers the SIMD and the scalar path
+        var module = new RMSNormModule(arena, columnCount: 13); // not a multiple of the vector size
         module.Gain.Uniform(0.5f, 1.5f, random);
 
         var input = arena.AllocateMatrix<Weight>(7, 13);
