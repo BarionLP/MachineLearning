@@ -58,11 +58,11 @@ public sealed partial class EmbeddedModule<TIn, TShape, TOut> : IModule<TShape>,
             Output.Apply(gradients.Output);
         }
 
-        public void FullReset()
+        public void Reset()
         {
-            Input.FullReset();
-            Hidden.FullReset();
-            Output.FullReset();
+            Input.Reset();
+            Hidden.Reset();
+            Output.Reset();
         }
     }
 

@@ -15,14 +15,14 @@ public sealed partial class GeLUActivation : IActivationModule<Shape1D, SimpleMo
     {
         snapshot.Input = input;
         var output = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
-        SpanOperations.MapTo(new GeLUOp(), input.AsSpan(), output.AsSpan());
+        SpanOperations.Map(new GeLUOp(), input.AsSpan(), output.AsSpan());
         return output;
     }
 
     public ReadOnlyVector Backward(ReadOnlyVector outputGradient, SimpleModuleSnapshot snapshot, EmptyModuleData gradients)
     {
         var inputGradient = snapshot.Arena.AllocateTensorOfShape(snapshot.Input);
-        SpanOperations.MapTo(new GeLUGradientOp(), snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
+        SpanOperations.Map(new GeLUGradientOp(), snapshot.Input.AsSpan(), outputGradient.AsSpan(), inputGradient.AsSpan());
         return inputGradient;
     }
 

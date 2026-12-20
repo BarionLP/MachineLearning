@@ -83,22 +83,13 @@ internal sealed class AdamModuleOptimizerGenerator : IIncrementalGenerator
 
         if(moduleInfo.Weights.Length > 0)
         {
-            sb.AppendLine($$"""
-                var firstMomentEstimateOperation = Optimizer.FirstMomentEstimateOperation;
-                var secondMomentEstimateOperation = Optimizer.SecondMomentEstimateOperation;
-                var weightReductionOperation = Optimizer.WeightReductionOperation;
-        """);
-
-
             foreach (var weight in moduleInfo.Weights)
             {
-                sb.AppendLine($$"""
-            
-                SpanOperations.MapTo(firstMomentEstimateOperation, FirstMoment{{weight.Name}}.AsSpan(), gradients.{{weight.Name}}.AsSpan(), FirstMoment{{weight.Name}}.AsSpan());
+                sb.AppendLine($$"""                
+                Optimizer.Operation.Map(Module.{{weight.Name}}, gradients.{{weight.Name}}, FirstMoment{{weight.Name}}, SecondMoment{{weight.Name}}, (Module.{{weight.Name}}, FirstMoment{{weight.Name}}, SecondMoment{{weight.Name}}));
+
                 NumericsDebug.AssertValidNumbers(FirstMoment{{weight.Name}});
-                SpanOperations.MapTo(secondMomentEstimateOperation, SecondMoment{{weight.Name}}.AsSpan(), gradients.{{weight.Name}}.AsSpan(), SecondMoment{{weight.Name}}.AsSpan());
                 NumericsDebug.AssertValidNumbers(SecondMoment{{weight.Name}});
-                SpanOperations.MapTo(weightReductionOperation, Module.{{weight.Name}}.AsSpan(), FirstMoment{{weight.Name}}.AsSpan(), SecondMoment{{weight.Name}}.AsSpan(), Module.{{weight.Name}}.AsSpan());
         """);
             }
         }
@@ -108,14 +99,14 @@ internal sealed class AdamModuleOptimizerGenerator : IIncrementalGenerator
         sb.AppendLine($$"""
             }
 
-            public void FullReset()
+            public void Reset()
             {
         """);
 
         foreach (var submodule in moduleInfo.SubModules)
         {
             sb.AppendLine($$"""
-                {{submodule.Name}}Optimizer.FullReset();
+                {{submodule.Name}}Optimizer.Reset();
         """);
         }
 

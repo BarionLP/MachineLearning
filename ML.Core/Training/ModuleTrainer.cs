@@ -152,7 +152,7 @@ public sealed class EmbeddedModuleTrainer<TIn, TShape, TTarget, TOut>
 
     public void FullReset()
     {
-        moduleOptimizer.FullReset();
+        moduleOptimizer.Reset();
     }
 
     public static string GenerateTrainingOverview(TrainingConfig config, int batchCount, int batchSize)

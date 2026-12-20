@@ -76,9 +76,9 @@ public sealed class SequenceModule<TShape> : IHiddenModule<TShape, SequenceModul
             SubOptimizers.Zip(gradients.Inner).ForEach(static p => p.First.Apply(p.Second));
         }
 
-        public void FullReset()
+        public void Reset()
         {
-            SubOptimizers.ForEach(static sub => sub.FullReset());
+            SubOptimizers.ForEach(static sub => sub.Reset());
         }
     }
 

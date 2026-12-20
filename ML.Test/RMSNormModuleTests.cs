@@ -25,7 +25,7 @@ public sealed class RMSNormModuleTests
         foreach (var i in ..output.Shape.RowCount)
         {
             var meanSquare = output[i].Dot(output[i]) / output.Shape.ColumnCount;
-            await Assert.That(Weight.Abs(meanSquare - 1)).IsLessThan(1e-4f);
+            await Assert.That(Weight.Abs(meanSquare - 1)).IsNotNaN().And.IsLessThan(1e-4f);
         }
     }
 }

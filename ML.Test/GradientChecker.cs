@@ -19,7 +19,7 @@ public static class GradientChecker
     {
         foreach (var (name, error) in GetErrors(module, input, random))
         {
-            await Assert.That(error).IsLessThan(TOLERANCE).Because($"the gradient of {name} should match the numerical gradient");
+            await Assert.That(error).IsNotNaN().And.IsLessThan(TOLERANCE).Because($"the gradient of {name} should match the numerical gradient");
         }
     }
 

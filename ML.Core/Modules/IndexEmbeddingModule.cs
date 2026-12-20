@@ -87,21 +87,19 @@ public sealed partial class IndexEmbeddingModule(Matrix embeddingMatrix) : IInpu
         {
             foreach (var token in gradients.TouchedTokens)
             {
-                var gradient = gradients.EmbeddingMatrix[token].AsSpan();
-                var firstMoment = FirstMomentEmbeddingMatrix[token].AsSpan();
-                var secondMoment = SecondMomentEmbeddingMatrix[token].AsSpan();
-                var weights = Module.EmbeddingMatrix[token].AsSpan();
+                var gradient = gradients.EmbeddingMatrix[token];
+                var firstMoment = FirstMomentEmbeddingMatrix[token];
+                var secondMoment = SecondMomentEmbeddingMatrix[token];
+                var weights = Module.EmbeddingMatrix[token];
 
-                SpanOperations.MapTo(Optimizer.FirstMomentEstimateOperation, firstMoment, gradient, firstMoment);
-                SpanOperations.MapTo(Optimizer.SecondMomentEstimateOperation, secondMoment, gradient, secondMoment);
-                SpanOperations.MapTo(Optimizer.WeightReductionOperation, weights, firstMoment, secondMoment, weights);
+                Optimizer.Operation.Map(weights, gradient, firstMoment, secondMoment, (weights, firstMoment, secondMoment));
             }
 
             NumericsDebug.AssertValidNumbers(FirstMomentEmbeddingMatrix);
             NumericsDebug.AssertValidNumbers(SecondMomentEmbeddingMatrix);
         }
 
-        public void FullReset()
+        public void Reset()
         {
             FirstMomentEmbeddingMatrix.AsSpan().Clear();
             SecondMomentEmbeddingMatrix.AsSpan().Clear();

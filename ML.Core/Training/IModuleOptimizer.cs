@@ -5,7 +5,7 @@ namespace ML.Core.Training;
 public interface IModuleOptimizer
 {
     public void Apply(IModuleGradients gradients);
-    public void FullReset();
+    public void Reset();
 };
 
 public interface IModuleOptimizer<TGradients> : IModuleOptimizer
@@ -21,5 +21,5 @@ public sealed class EmptyModuleOptimizer : IModuleOptimizer<EmptyModuleData>
     public static EmptyModuleOptimizer Instance { get; } = new();
 
     public void Apply(EmptyModuleData gradients) { }
-    public void FullReset() { }
+    public void Reset() { }
 }
