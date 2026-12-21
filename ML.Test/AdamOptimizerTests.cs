@@ -45,12 +45,15 @@ public sealed class AdamOptimizerTests
         }
     }
 
-    // generic modules can't register their optimizer from a module initializer and have to do it themselves
+    // every module needs a registered optimizer, generic modules can't register it from a module initializer and have to do it themselves
     [Test]
-    public async Task CreatesOptimizerForGenericModules()
+    public async Task CreatesOptimizerForModules()
     {
         using var arena = new Arena();
-        var module = new ResidualModule<Shape2D>(new SequenceModule<Shape2D> { Inner = [new LinearMatrixModule(arena, inputColumnCount: 3, outputColumnCount: 3)] });
+        var module = new ResidualModule<Shape2D>(new SequenceModule<Shape2D>
+        {
+            Inner = [new RMSNormModule(arena, columnCount: 3), new SwiGLUModule(arena, embeddingSize: 3, hiddenSize: 8), new LinearMatrixModule(arena, inputColumnCount: 3, outputColumnCount: 3)],
+        });
 
         var optimizer = new AdamOptimizer { LearningRate = 0.01f };
 

@@ -91,4 +91,24 @@ public sealed class ModuleGradientTests
 
         await GradientChecker.AssertGradients(new ResidualModule<Shape2D>(new SequenceModule<Shape2D> { Inner = [norm, linear] }), input, random);
     }
+
+    [Test]
+    [Arguments(5, 11)] // less than one vector
+    [Arguments(16, 40)] // the last vector overlaps the previous one
+    public async Task SwiGLU(int embeddingSize, int hiddenSize)
+    {
+        using var arena = new Arena();
+        var random = new Random(42);
+
+        var module = new SwiGLUModule(arena, embeddingSize, hiddenSize);
+        foreach (var weights in new[] { module.Gate, module.Up, module.Down })
+        {
+            weights.Uniform(-1, 1, random);
+        }
+
+        var input = arena.AllocateMatrix<Weight>(7, embeddingSize);
+        input.Uniform(-1, 1, random);
+
+        await GradientChecker.AssertGradients(module, input, random);
+    }
 }
