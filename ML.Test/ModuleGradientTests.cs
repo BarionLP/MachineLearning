@@ -113,8 +113,8 @@ public sealed class ModuleGradientTests
     }
 
     [Test]
-    [Arguments(2, 3, 5)] // less than one vector
-    [Arguments(3, 8, 11)] // the last vector overlaps the previous one
+    [Arguments(2, 3, 6)] // less than one vector
+    [Arguments(3, 8, 12)] // the last vector overlaps the previous one
     public async Task SelectiveScan(int headCount, int headSize, int stateSize)
     {
         using var arena = new Arena();
