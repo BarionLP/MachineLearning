@@ -111,4 +111,23 @@ public sealed class ModuleGradientTests
 
         await GradientChecker.AssertGradients(module, input, random);
     }
+
+    [Test]
+    [Arguments(2, 3, 5)] // less than one vector
+    [Arguments(3, 8, 11)] // the last vector overlaps the previous one
+    public async Task SelectiveScan(int headCount, int headSize, int stateSize)
+    {
+        using var arena = new Arena();
+        var random = new Random(42);
+
+        var module = new SelectiveScanModule(arena, headCount, headSize, stateSize);
+        module.LogA.Uniform(0, 1, random);
+        module.DeltaBias.Uniform(-1, 1, random);
+        module.Skip.Uniform(-1, 1, random);
+
+        var input = arena.AllocateMatrix<Weight>(5, module.InputColumnCount);
+        input.Uniform(-1, 1, random);
+
+        await GradientChecker.AssertGradients(module, input, random);
+    }
 }

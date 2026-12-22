@@ -52,7 +52,7 @@ public sealed class AdamOptimizerTests
         using var arena = new Arena();
         var module = new ResidualModule<Shape2D>(new SequenceModule<Shape2D>
         {
-            Inner = [new RMSNormModule(arena, columnCount: 3), new SwiGLUModule(arena, embeddingSize: 3, hiddenSize: 8), new LinearMatrixModule(arena, inputColumnCount: 3, outputColumnCount: 3)],
+            Inner = [new RMSNormModule(arena, columnCount: 3), new SwiGLUModule(arena, embeddingSize: 3, hiddenSize: 8), new LinearMatrixModule(arena, inputColumnCount: 3, outputColumnCount: 3), new SelectiveScanModule(arena, headCount: 2, headSize: 2, stateSize: 3)],
         });
 
         var optimizer = new AdamOptimizer { LearningRate = 0.01f };
